@@ -36,18 +36,27 @@ eshr(
 
 \item{se, log_hr}{Reported log-HR standard error and log-HR.}
 
-\item{oe, v}{Log-rank observed-minus-expected statistic and its variance.}
+\item{oe, v}{Log-rank observed-minus-expected statistic and its variance.
+The Peto one-step estimate \code{oe / v} is close to the Cox estimate when the
+hazard ratio is moderate and allocation is balanced, but is biased towards
+larger effects when the hazard ratio is far from 1 or allocation is
+unbalanced (Greenland and Salvan, 1990); prefer a reported HR and CI when
+one is available.}
 
 \item{logrank_z}{Signed standard-normal log-rank statistic.}
 
-\item{p_value}{Two-sided log-rank p-value.}
+\item{p_value}{Two-sided log-rank p-value. A value reported as a bound (for
+example \code{p < 0.001}) gives a conservative, too small, absolute z.}
 
 \item{events}{Total events used with \code{p_value} to approximate \code{v}.}
 
 \item{allocation_ratio}{Experimental-to-comparator allocation ratio.}
 
-\item{logrank_sign}{Direction of the signed statistic for the p-value route;
-use \code{-1} when the experimental arm has fewer events and \code{1} otherwise.}
+\item{logrank_sign}{Direction of the effect for the p-value route: the sign
+of the log hazard ratio, i.e. of O - E in the experimental arm. Use \code{-1}
+when the experimental arm had fewer events than expected (HR below 1) and
+\code{1} otherwise. Raw event counts are not a valid guide under unequal
+allocation.}
 
 \item{direction}{Scale on which the supplied effect is expressed. Effects
 supplied as comparator versus experimental are inverted to the canonical
@@ -55,7 +64,10 @@ experimental-versus-comparator scale.}
 
 \item{study}{Optional display labels.}
 
-\item{level}{Confidence level associated with \code{lower} and \code{upper}.}
+\item{level}{Confidence level associated with \code{lower} and \code{upper}; a single
+value or one value per row. The standard error is
+\code{(log(upper) - log(lower)) / (2 * qnorm((1 + level) / 2))}, the average of
+the two half-widths on the log scale.}
 
 \item{outcome, experimental, comparator, population, adjusted}{Estimand metadata.}
 
