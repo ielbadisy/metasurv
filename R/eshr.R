@@ -9,17 +9,29 @@
 #' @param hr,lower,upper Reported HR and confidence limits.
 #' @param se,log_hr Reported log-HR standard error and log-HR.
 #' @param oe,v Log-rank observed-minus-expected statistic and its variance.
+#'   The Peto one-step estimate `oe / v` is close to the Cox estimate when the
+#'   hazard ratio is moderate and allocation is balanced, but is biased towards
+#'   larger effects when the hazard ratio is far from 1 or allocation is
+#'   unbalanced (Greenland and Salvan, 1990); prefer a reported HR and CI when
+#'   one is available.
 #' @param logrank_z Signed standard-normal log-rank statistic.
-#' @param p_value Two-sided log-rank p-value.
+#' @param p_value Two-sided log-rank p-value. A value reported as a bound (for
+#'   example `p < 0.001`) gives a conservative, too small, absolute z.
 #' @param events Total events used with `p_value` to approximate `v`.
 #' @param allocation_ratio Experimental-to-comparator allocation ratio.
-#' @param logrank_sign Direction of the signed statistic for the p-value route;
-#'   use `-1` when the experimental arm has fewer events and `1` otherwise.
+#' @param logrank_sign Direction of the effect for the p-value route: the sign
+#'   of the log hazard ratio, i.e. of O - E in the experimental arm. Use `-1`
+#'   when the experimental arm had fewer events than expected (HR below 1) and
+#'   `1` otherwise. Raw event counts are not a valid guide under unequal
+#'   allocation.
 #' @param direction Scale on which the supplied effect is expressed. Effects
 #'   supplied as comparator versus experimental are inverted to the canonical
 #'   experimental-versus-comparator scale.
 #' @param study Optional display labels.
-#' @param level Confidence level associated with `lower` and `upper`.
+#' @param level Confidence level associated with `lower` and `upper`; a single
+#'   value or one value per row. The standard error is
+#'   `(log(upper) - log(lower)) / (2 * qnorm((1 + level) / 2))`, the average of
+#'   the two half-widths on the log scale.
 #' @param outcome,experimental,comparator,population,adjusted Estimand metadata.
 #' @param study_id,comparison_id,shared_control_id,effect_id Dependence metadata.
 #'
@@ -50,7 +62,6 @@ eshr <- function(hr = NULL,
                         comparison_id = NULL,
                         shared_control_id = NULL,
                         effect_id = NULL) {
-  msurv_assert_probability(level, "level")
   n <- msurv_common_length(list(
     hr = hr, lower = lower, upper = upper, se = se, log_hr = log_hr,
     oe = oe, v = v, logrank_z = logrank_z, p_value = p_value,
@@ -79,6 +90,7 @@ eshr <- function(hr = NULL,
   allocation_ratio <- numeric_input(allocation_ratio, "allocation_ratio")
   logrank_sign <- numeric_input(logrank_sign, "logrank_sign")
   study <- msurv_prepare_study(study, n)
+  level <- msurv_prepare_level(level, n)
   direction <- msurv_prepare_character(direction, n, "direction")
   if (any(!direction %in% c("experimental_vs_comparator", "comparator_vs_experimental"))) {
     stop("`direction` must be `experimental_vs_comparator` or `comparator_vs_experimental`.",
@@ -93,6 +105,20 @@ eshr <- function(hr = NULL,
   p_route <- !direct & !ci & !oe_route & !z_route &
     !is.na(p_value) & !is.na(events) & !is.na(logrank_sign)
   complete <- direct | ci | oe_route | z_route | p_route
+  supplied <- cbind(
+    direct = !is.na(log_hr) | !is.na(se),
+    ci = !is.na(hr) | !is.na(lower) | !is.na(upper),
+    oe = !is.na(oe),
+    z = !is.na(logrank_z),
+    p = !is.na(p_value) | !is.na(events) | !is.na(logrank_sign),
+    v = !is.na(v)
+  )
+  used <- cbind(direct = direct, ci = ci, oe = oe_route, z = z_route,
+    p = p_route, v = oe_route | z_route)
+  msurv_ignored_input_warning(
+    complete & rowSums(supplied & !used) > 0L,
+    "inputs for another hazard-ratio route"
+  )
   if (any(!complete)) {
     stop(sprintf(
       paste0("Rows %s lack a complete HR input. Supply (`log_hr`, `se`), ",
@@ -114,12 +140,14 @@ eshr <- function(hr = NULL,
   }
   if (any(ci)) {
     valid <- is.finite(hr[ci]) & is.finite(lower[ci]) & is.finite(upper[ci]) &
-      hr[ci] > 0 & lower[ci] > 0 & upper[ci] > 0 & lower[ci] < hr[ci] & hr[ci] < upper[ci]
-    if (!all(valid)) stop("HR confidence intervals must be finite, positive, and satisfy `lower < hr < upper`.", call. = FALSE)
-    zcrit <- stats::qnorm((1 + level) / 2)
+      hr[ci] > 0 & lower[ci] > 0 & upper[ci] > 0 &
+      lower[ci] <= hr[ci] & hr[ci] <= upper[ci] & lower[ci] < upper[ci]
+    if (!all(valid)) stop("HR confidence intervals must be finite, positive, and satisfy `lower <= hr <= upper` with `lower < upper`.", call. = FALSE)
+    zcrit <- stats::qnorm((1 + level[ci]) / 2)
     yi[ci] <- log(hr[ci])
     sei[ci] <- (log(upper[ci]) - log(lower[ci])) / (2 * zcrit)
     method[ci] <- "reported_hr_ci"
+    msurv_ci_asymmetry_warning(log(hr), log(lower), log(upper), ci, "log")
   }
   if (any(oe_route)) {
     if (any(!is.finite(oe[oe_route])) || any(!is.finite(v[oe_route]) | v[oe_route] <= 0)) {
