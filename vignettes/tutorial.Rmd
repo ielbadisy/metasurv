@@ -1,0 +1,365 @@
+---
+title: "Worked Tutorial: Meta-Analysis of Time-to-Event Outcomes"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Worked Tutorial: Meta-Analysis of Time-to-Event Outcomes}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+  fig.height = 5)
+```
+
+This tutorial walks through a full meta-analysis of a time-to-event outcome
+with `metasurv`, from reported hazard ratios to restricted mean survival time
+(RMST) contrasts built from reconstructed Kaplan-Meier data. Every function
+used here belongs to `metasurv`; the only non-base dependency is `survival`.
+
+The data are simulated, so the true effects are known and each step can be
+checked against them. Part 1 uses trials whose hazards are proportional. Part 2
+uses trials whose survival curves cross, where a single hazard ratio is a poor
+summary.
+
+```{r}
+library(metasurv)
+```
+
+# Part 1. Proportional hazards: pooling reported hazard ratios
+
+## A simulated programme of ten trials
+
+Each trial randomizes patients to an experimental or a comparator arm. Event
+times are exponential; administrative censoring ends follow-up between 24 and
+60 months. The true log hazard ratio is -0.30 in first-line trials and -0.10 in
+second-line trials, plus trial-level noise with standard deviation 0.10. The
+publication year is unrelated to the effect.
+
+```{r}
+set.seed(2026)
+k <- 10
+design <- data.frame(
+  study = sprintf("Trial %02d", seq_len(k)),
+  n = round(runif(k, 80, 600)),
+  fu = round(runif(k, 24, 60)),
+  year = sort(sample(2004:2023, k)),
+  setting = rep(c("first line", "second line"), length.out = k)
+)
+design$loghr <- ifelse(design$setting == "first line", -0.30, -0.10) +
+  rnorm(k, 0, 0.10)
+
+simtrial <- function(n, fu, loghr, base_rate = 0.04) {
+  arm <- rep(c("experimental", "comparator"), each = n / 2)
+  rate <- base_rate * exp(loghr * (arm == "experimental"))
+  t <- rexp(length(arm), rate)
+  c <- runif(length(arm), fu / 2, fu)
+  data.frame(arm = arm, time = pmin(t, c), status = as.integer(t <= c))
+}
+
+ipd <- do.call(rbind, lapply(seq_len(k), function(i) {
+  d <- simtrial(2 * round(design$n[i] / 2), design$fu[i], design$loghr[i])
+  d$study <- design$study[i]
+  d
+}))
+```
+
+In practice only study summaries are available. We fit a Cox model in each
+trial and keep what a paper would report: the hazard ratio with its 95%
+confidence interval, rounded to two decimals.
+
+```{r}
+reported <- do.call(rbind, lapply(split(ipd, ipd$study), function(d) {
+  cx <- survival::coxph(survival::Surv(time, status) ~
+    I(arm == "experimental"), data = d)
+  ci <- exp(stats::confint(cx))
+  data.frame(study = d$study[1], hr = round(exp(stats::coef(cx)), 2),
+    lower = round(ci[1], 2), upper = round(ci[2], 2))
+}))
+reported <- merge(reported, design[, c("study", "year", "setting")])
+reported
+```
+
+## Pooling
+
+`metahr()` converts each reported interval to a log hazard ratio and its
+standard error, then pools on the log scale. We use REML for the
+between-study variance and the Hartung-Knapp adjustment, and request a
+prediction interval. By default the Hartung-Knapp interval is modified so that
+it is never narrower than the Wald interval.
+
+```{r}
+fit <- metahr(
+  hr = reported$hr, lower = reported$lower, upper = reported$upper,
+  study = reported$study,
+  outcome = "overall survival", experimental = "experimental",
+  comparator = "comparator", adjusted = FALSE,
+  model = "both", method_tau = "REML", hakn = TRUE, prediction = "always"
+)
+summary(fit)
+```
+
+```{r, fig.width = 9, fig.height = 5.5}
+forest(fit, prediction = TRUE)
+```
+
+The prediction interval describes where the effect of a new comparable trial
+is expected to lie. It is wider than the confidence interval for the mean
+whenever the between-study variance is positive.
+
+The warning flags that the random-effects conclusion depends on the inference
+method: the Wald interval excludes 1 while the Hartung-Knapp interval does not.
+`metasurvsens()` lays the variants side by side. With ten studies we prefer
+the Hartung-Knapp interval, which keeps its coverage close to nominal when
+heterogeneity is estimated from few studies.
+
+```{r}
+metasurvsens(fit)
+```
+
+## Sensitivity: which trials drive the result?
+
+Leaving out one trial at a time shows whether a single trial drives the pooled
+estimate.
+
+```{r, fig.height = 5}
+loo <- leaveoneout(fit)
+loo
+forest(loo)
+```
+
+A cumulative meta-analysis adds trials in publication order and shows how the
+evidence accrued.
+
+```{r, fig.height = 5}
+cum <- cumulative(fit, order = reported$year)
+forest(cum)
+```
+
+The Baujat plot puts each trial's contribution to the heterogeneity statistic
+against its influence on the pooled estimate. The radial (Galbraith) plot shows
+standardized effects against precision.
+
+```{r, fig.width = 9, fig.height = 4.5}
+op <- par(mfrow = c(1, 2))
+baujat(fit)
+radial(fit)
+par(op)
+```
+
+## Explaining heterogeneity
+
+Treatment setting was a design feature, so it is a prespecified subgroup
+variable. `subgroup()` fits the model within each subgroup and tests whether
+the subgroup means differ. Each subgroup gets its own between-study variance.
+
+```{r, fig.height = 6.5}
+sg <- subgroup(fit, group = reported$setting)
+sg
+forest(sg)
+```
+
+The true hazard ratios differ between settings (0.74 versus 0.90), yet the
+test for subgroup differences has little power with five trials per group. A
+non-significant test therefore does not show that the effect is the same in
+both settings.
+
+Meta-regression treats a moderator as continuous, or combines several
+moderators. Here we ask whether the effect changed with publication year and
+then add the setting.
+
+```{r}
+mr_year <- metareg(fit, mods = ~ year, data = reported)
+mr_year
+mr_both <- metareg(fit, mods = ~ year + setting, data = reported)
+mr_both
+```
+
+Publication year was not part of the data-generating model. By chance, the
+simulated trial effects drift upwards over time, and the meta-regression
+detects this drift. This is the usual hazard of meta-regression with few
+studies: moderators chosen after seeing the data easily produce associations
+that do not reflect a mechanism. Moderators should be few, prespecified, and
+justified by design.
+
+```{r}
+bubble(mr_year)
+```
+
+`predict()` returns the fitted effect for new moderator values, with its
+confidence and prediction intervals. The columns of `newmods` follow the
+model's moderator columns (here year, then the second-line indicator).
+
+```{r}
+predict(mr_both, newmods = cbind(2024, c(0, 1)), transf = TRUE)
+```
+
+## Small-study effects
+
+A contour-enhanced funnel plot shades the regions where a study would be
+statistically significant at conventional levels. Asymmetry in the white
+(non-significant) region is more suggestive of selective publication than
+asymmetry elsewhere.
+
+```{r}
+funnel(fit, contours = c(0.90, 0.95, 0.99))
+```
+
+With ten studies, regression tests and trim-and-fill have little power and
+should be read as sensitivity analyses rather than as tests of bias.
+
+```{r}
+eggertest(fit)
+tf <- trimfill(fit)
+tf
+funnel(tf)
+```
+
+# Part 2. Crossing survival curves: from digitized curves to RMST
+
+## Why the hazard ratio is not enough
+
+When the experimental treatment carries an early hazard and a late benefit,
+the survival curves cross. A Cox hazard ratio then averages effects of opposite
+sign with weights that depend on each trial's follow-up and censoring. The
+restricted mean survival time (RMST) up to a common horizon $\tau$ stays
+interpretable: the difference is the mean survival time gained over
+$[0, \tau]$.
+
+We simulate six trials with a hazard ratio of 1.5 during the first six months
+and 0.6 afterwards (comparator hazard 0.05 per month). The true RMST difference
+is -0.69 months at $\tau = 12$ and +0.75 months at $\tau = 36$: the
+experimental arm is behind at one year and ahead at three years.
+
+```{r}
+simcross <- function(n, fu, base_rate = 0.05) {
+  arm <- rep(c("experimental", "comparator"), each = n / 2)
+  u <- runif(length(arm))
+  # Piecewise exponential: hazard ratio 1.5 before 6 months, 0.6 after.
+  h1 <- base_rate * ifelse(arm == "experimental", 1.5, 1)
+  h2 <- base_rate * ifelse(arm == "experimental", 0.6, 1)
+  e <- -log(u)
+  t <- ifelse(e < h1 * 6, e / h1, 6 + (e - h1 * 6) / h2)
+  c <- runif(length(arm), fu / 2, fu)
+  data.frame(arm = arm, time = pmin(t, c), status = as.integer(t <= c))
+}
+set.seed(11)
+k2 <- 6
+cross <- do.call(rbind, lapply(seq_len(k2), function(i) {
+  d <- simcross(2 * round(runif(1, 300, 800) / 2), round(runif(1, 72, 96)))
+  d$study <- sprintf("Study %s", LETTERS[i])
+  d
+}))
+```
+
+## Emulating what a paper reports
+
+A publication shows Kaplan-Meier curves and a number-at-risk table. We keep the
+curve coordinates at the event times and at the end of follow-up, rounded to
+three decimals as a digitizer would return them, and the risk table every six
+months.
+
+```{r}
+published <- function(d) {
+  f <- survival::survfit(survival::Surv(time, status) ~ 1, data = d)
+  ev <- f$n.event > 0
+  trisk <- seq(0, max(d$time), by = 6)
+  list(time = c(0, f$time[ev], max(d$time)),
+    surv = round(c(1, f$surv[ev], min(f$surv)), 3),
+    trisk = trisk,
+    nrisk = vapply(trisk, function(z) sum(d$time >= z), numeric(1)),
+    events = sum(d$status))
+}
+```
+
+## Reconstructing individual data
+
+`reconstructkm()` applies the Guyot et al. (2012) algorithm to each arm. The
+reported total number of events, when available, sharpens the reconstruction
+of the last interval.
+
+```{r}
+recon <- do.call(rbind, lapply(split(cross, list(cross$study, cross$arm)),
+  function(d) {
+    p <- published(d)
+    r <- reconstructkm(p$time, p$surv, p$trisk, p$nrisk, totevents = p$events)
+    data.frame(study = d$study[1], arm = d$arm[1], time = r$time,
+      status = r$status)
+  }))
+```
+
+When the reported number of events cannot be matched exactly in the last
+risk-table interval, `reconstructkm()` warns; a difference of one event is
+negligible. We compare the hazard ratios estimated from the original and the
+reconstructed data.
+
+```{r}
+orig_hr <- ipdcontrast(cross, "hr", experimental = "experimental")
+rec_hr <- ipdcontrast(recon, "hr", experimental = "experimental")
+data.frame(study = orig_hr$study, original = round(orig_hr$hr, 3),
+  reconstructed = round(rec_hr$hr, 3))
+```
+
+## Pooling RMST differences
+
+The RMST horizon must be estimable in every arm of every study.
+`commontau()` returns the largest such value. The horizons should be chosen
+for clinical reasons before the analysis, within that limit; here we report
+one and three years.
+
+```{r}
+commontau(recon)
+poolrmst <- function(tau) {
+  r <- ipdcontrast(recon, "rmstdiff", experimental = "experimental",
+    tau = tau)
+  metarmstdiff(estimate = r$estimate, se = r$se, tau = tau,
+    study = r$study, time_unit = "months", outcome = "overall survival",
+    experimental = "experimental", comparator = "comparator",
+    adjusted = FALSE, method_tau = "REML", hakn = TRUE)
+}
+fit_rmst12 <- poolrmst(12)
+fit_rmst36 <- poolrmst(36)
+fit_hr <- metahr(log_hr = rec_hr$estimate, se = rec_hr$se,
+  study = rec_hr$study, outcome = "overall survival",
+  experimental = "experimental", comparator = "comparator",
+  adjusted = FALSE, method_tau = "REML", hakn = TRUE)
+summary(fit_hr)
+summary(fit_rmst12)
+summary(fit_rmst36)
+```
+
+```{r, fig.width = 9, fig.height = 4.5}
+forest(fit_rmst36)
+```
+
+The pooled hazard ratio is a single number below 1, which reads as a uniform
+benefit. The RMST differences show what it hides: the experimental arm loses
+mean survival time over the first year and gains it over three years. With six
+trials both pooled intervals include zero, so the data alone do not establish
+either sign; the true values (-0.69 and +0.75 months) confirm the change of
+sign. The
+hazard ratio is a weighted average of the early and late hazard ratios, and
+the weights depend on each trial's follow-up and censoring. The RMST
+difference, in contrast, is defined by the horizon alone. Fixed-time survival
+differences, `ipdcontrast(..., "survdiff", t = )` with `metasurvdiff()`,
+answer the complementary question of the absolute difference in survival
+probability at a landmark time.
+
+# Reporting checklist
+
+For each analysis, report:
+
+- the effect measure and its direction (experimental versus comparator);
+- how each study estimate was obtained (reported, derived from a confidence
+  interval, from log-rank statistics, or from reconstructed curves);
+- the between-study variance estimator, the confidence-interval method
+  (Wald or Hartung-Knapp), and the prediction interval;
+- for RMST, the horizon $\tau$ and how it was chosen;
+- the sensitivity analyses (leave-one-out, subgroups, meta-regression) and
+  small-study diagnostics, stating that they are exploratory with few studies.
+
+# References
+
+Guyot P, Ades AE, Ouwens MJ, Welton NJ. Enhanced secondary analysis of survival
+data: reconstructing the data from published Kaplan-Meier survival curves. BMC
+Medical Research Methodology. 2012;12:9.
