@@ -391,8 +391,8 @@ print.trimfill.metasurv <- function(x, digits = 3, ...) {
   r0 <- x$original[[x$model]]
   r1 <- x$fit[[x$model]]
   tr <- function(v) formatC(msurv_transform_value(v, x$fit$transform), format = "f", digits = digits)
-  cat(sprintf("Trim-and-fill (%s estimator): %d studies imputed on the %s side (SE = %.2f)\n",
-    x$estimator, as.integer(x$k0), x$side, x$se_k0))
+  cat(sprintf("Trim-and-fill (%s estimator): %d %s imputed on the %s side (SE = %.2f)\n",
+    x$estimator, as.integer(x$k0), if (x$k0 == 1) "study" else "studies", x$side, x$se_k0))
   cat(sprintf("Original %s estimate: %s [%s; %s]\n", x$model, tr(r0$estimate), tr(r0$ci[1]), tr(r0$ci[2])))
   cat(sprintf("Filled   %s estimate: %s [%s; %s] (k = %d)\n", x$model, tr(r1$estimate),
     tr(r1$ci[1]), tr(r1$ci[2]), x$fit$k))
