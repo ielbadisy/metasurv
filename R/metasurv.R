@@ -24,7 +24,7 @@ msurv_resolve_precision <- function(sei, vi, n) {
   } else if (is.null(sei)) {
     sei <- sqrt(vi)
   } else {
-    if (any(abs(sei^2 - vi) > sqrt(.Machine$double.eps))) {
+    if (any(abs(sei^2 - vi) > sqrt(.Machine$double.eps) * pmax(vi, sei^2))) {
       stop("`sei` and `vi` are inconsistent; `vi` must equal `sei^2`.", call. = FALSE)
     }
   }
@@ -135,6 +135,9 @@ msurv_tau2_reml <- function(yi, vi) {
     fit <- stats::optimize(objective, interval = c(0, upper), tol = 1e-10)
 
     if (fit$minimum < 0.99 * upper || upper >= 1e7) {
+      # optimize() never returns the boundary itself; keep 0 when it is the
+      # (boundary) maximiser of the restricted likelihood.
+      if (objective(0) <= fit$objective) return(0)
       return(max(fit$minimum, 0))
     }
 
@@ -142,11 +145,17 @@ msurv_tau2_reml <- function(yi, vi) {
   }
 }
 
+# The iterative estimators work on data rescaled by the mean within-study
+# variance, so that their tolerances and search limits are relative rather
+# than absolute; tau^2 is then scaled back. DL is closed form and unaffected.
 msurv_tau2 <- function(yi, vi, method_tau) {
-  switch(method_tau,
-    "DL" = msurv_tau2_dl(yi, vi),
-    "PM" = msurv_tau2_pm(yi, vi),
-    "REML" = msurv_tau2_reml(yi, vi)
+  s <- mean(vi)
+  ys <- yi / sqrt(s)
+  vs <- vi / s
+  s * switch(method_tau,
+    "DL" = msurv_tau2_dl(ys, vs),
+    "PM" = msurv_tau2_pm(ys, vs),
+    "REML" = msurv_tau2_reml(ys, vs)
   )
 }
 
@@ -177,26 +186,17 @@ msurv_fit_random <- function(yi, vi, level, method_tau, hakn, adhoc_hakn,
   make_prediction <- prediction_policy == "always" ||
     (prediction_policy == "auto" && length(yi) >= 5L)
   prediction <- NULL
-  if (make_prediction && length(yi) > 1L) {
-    if (hakn && length(yi) > 2L) {
-      pred_crit <- stats::qt((1 + level) / 2, df = length(yi) - 2L)
-      pred_method <- "HTS t"
-      pred_df <- length(yi) - 2L
-    } else if (hakn && length(yi) == 2L) {
-      pred_crit <- stats::qt((1 + level) / 2, df = length(yi) - 1L)
-      pred_method <- "Veroniki t"
-      pred_df <- length(yi) - 1L
-    } else {
-      pred_crit <- stats::qnorm((1 + level) / 2)
-      pred_method <- "Normal"
-      pred_df <- NA_real_
-    }
-
-    pred_se <- sqrt(tau2 + se^2)
+  if (make_prediction && length(yi) >= 3L) {
+    # Higgins, Thompson and Spiegelhalter (2009): conventional SE of the
+    # pooled mean (not the Hartung-Knapp SE) and a t distribution with k - 2
+    # degrees of freedom, whatever interval is used for the mean.
+    pred_df <- length(yi) - 2L
+    pred_crit <- stats::qt((1 + level) / 2, df = pred_df)
+    pred_se <- sqrt(tau2 + 1 / sum(weights))
     prediction <- list(
       interval = c(estimate - pred_crit * pred_se, estimate + pred_crit * pred_se),
       se = pred_se,
-      method = pred_method,
+      method = "Higgins-Thompson-Spiegelhalter t (k - 2 df)",
       df = pred_df
     )
   }
@@ -216,6 +216,12 @@ msurv_fit_random <- function(yi, vi, level, method_tau, hakn, adhoc_hakn,
 msurv_tau2_interval <- function(yi, vi, level) {
   k <- length(yi)
   if (k <= 1L) return(c(NA_real_, NA_real_))
+  s <- mean(vi)
+  s * msurv_tau2_interval_unit(yi / sqrt(s), vi / s, level)
+}
+
+msurv_tau2_interval_unit <- function(yi, vi, level) {
+  k <- length(yi)
   df <- k - 1L
   q_tau <- function(tau2) {
     w <- 1 / (vi + tau2)
@@ -252,12 +258,16 @@ msurv_heterogeneity <- function(yi, vi, tau2, level) {
     ))
   }
 
-  i2 <- max((q$Q - q$df) / q$Q, 0) * 100
-  h2 <- max(q$Q / q$df, 1)
-
-  tau2_ci <- msurv_tau2_interval(yi, vi, level)
+  # I^2 and H^2 are defined from the model's tau^2 and the typical
+  # within-study variance (Higgins and Thompson 2002, eq. 9; metafor
+  # convention), so the point estimates and the Q-profile intervals use one
+  # definition. With DL this equals (Q - df) / Q exactly.
   weights <- 1 / vi
   typical_variance <- q$df / (sum(weights) - sum(weights^2) / sum(weights))
+  i2 <- 100 * tau2 / (tau2 + typical_variance)
+  h2 <- 1 + tau2 / typical_variance
+
+  tau2_ci <- msurv_tau2_interval(yi, vi, level)
   i2_ci <- 100 * tau2_ci / (tau2_ci + typical_variance)
   list(
     Q = q$Q,
@@ -268,7 +278,7 @@ msurv_heterogeneity <- function(yi, vi, tau2, level) {
     tau2 = tau2,
     tau2_ci = tau2_ci,
     I2_ci = i2_ci,
-    interval_method = "Q-profile with typical within-study variance"
+    interval_method = "Q-profile; I2 and H2 from tau2 and the typical within-study variance"
   )
 }
 
@@ -308,8 +318,11 @@ msurv_transform_result <- function(result, transform) {
 #' @param adhoc_hakn Logical; prevent Hartung-Knapp standard errors from being
 #'   smaller than the conventional random-effects standard error.
 #' @param prediction Prediction-interval policy: `"auto"` computes an interval
-#'   with at least five studies, `"always"` overrides that safeguard, and
-#'   `"never"` suppresses it.
+#'   with at least five studies, `"always"` overrides that safeguard (at least
+#'   three studies are still needed), and `"never"` suppresses it. The interval
+#'   is `mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)` with the conventional
+#'   random-effects SE (Higgins, Thompson and Spiegelhalter 2009), whether or
+#'   not `hakn` is used for the confidence interval of the mean.
 #' @param level Confidence level.
 #' @param analysis_scale Label for the analysis scale.
 #' @param natural_scale Label for the natural reporting scale.
@@ -362,7 +375,9 @@ metasurv <- function(yi,
   study <- msurv_prepare_study(study, n)
   precision <- msurv_resolve_precision(sei = sei, vi = vi, n = n)
 
-  tau2 <- msurv_tau2(yi, precision$vi, method_tau)
+  # A fixed-effect fit has no tau^2 of its own; heterogeneity is then summarised
+  # with the DerSimonian-Laird moment estimate, so I^2 = (Q - df) / Q.
+  tau2 <- msurv_tau2(yi, precision$vi, if (model == "fixed") "DL" else method_tau)
   heterogeneity <- msurv_heterogeneity(yi, precision$vi, tau2, level)
   fixed <- NULL
   random <- NULL
