@@ -1,0 +1,288 @@
+#' Funnel Plot for `metasurv` Objects
+#'
+#' Plots the study effects (analysis scale) against their standard errors,
+#' with the standard error axis reversed so that the most precise studies are
+#' at the top. Optional elements: pseudo confidence limits `center +/- z * se`
+#' around the pooled estimate, and contour enhancement (Peters et al. 2008),
+#' which shades the regions where a study would be statistically significant
+#' against the null value at the given levels. Contours help to judge whether
+#' missing studies would sit in regions of non-significance, which is what
+#' publication bias predicts. Ratio measures are labelled on the natural
+#' scale.
+#'
+#' Applied to the result of [trimfill()], the imputed studies are drawn as open
+#' circles and the centre is the filled estimate.
+#'
+#' @param x A fitted `metasurv` object, or a `trimfill.metasurv` object.
+#' @param model Model whose estimate is the centre line.
+#' @param contours Optional confidence levels for contour enhancement, for
+#'   example `c(0.90, 0.95, 0.99)`.
+#' @param pseudo Draw the pseudo confidence limits around the centre.
+#' @param studlab Label the points with the study names.
+#' @param backtransf Label ratio measures on the natural scale.
+#' @param xlab,ylab,main Axis labels and title.
+#' @param legend Add a legend for the contours.
+#' @param ... Passed to [graphics::plot()].
+#'
+#' @return Invisibly, a list with the plotted data and settings.
+#' @export
+funnel.metasurv <- function(x, model = NULL, contours = NULL, pseudo = TRUE,
+                            studlab = FALSE, backtransf = TRUE, xlab = NULL,
+                            ylab = "Standard error", main = NULL, legend = TRUE, ...) {
+  msurv_funnel(x, model = model, contours = contours, pseudo = pseudo,
+    studlab = studlab, backtransf = backtransf, xlab = xlab, ylab = ylab,
+    main = main, legend = legend, ...)
+}
+
+msurv_funnel <- function(x, model = NULL, filled = NULL, contours = NULL, pseudo = TRUE,
+                         studlab = FALSE, backtransf = TRUE, xlab = NULL,
+                         ylab = "Standard error", main = NULL, legend = TRUE, ...) {
+  which_model <- msurv_preferred_model(x, model)
+  center <- x[[which_model]]$estimate
+  if (is.null(filled)) filled <- rep(FALSE, x$k)
+  se_max <- max(x$sei) * 1.05
+  log_axis <- isTRUE(backtransf) && identical(x$transform, "exp")
+  zc <- stats::qnorm((1 + x$level) / 2)
+  if (!is.null(contours)) {
+    contours <- sort(contours, decreasing = TRUE)
+    lapply(contours, msurv_assert_probability, arg = "contours")
+  }
+  zmax <- max(c(zc, if (!is.null(contours)) stats::qnorm((1 + contours) / 2)))
+  xr <- range(c(x$yi, center + c(-1, 1) * zc * se_max, if (!is.null(contours)) c(-1, 1) * zmax * se_max))
+
+  graphics::plot(x$yi, x$sei, type = "n", xlim = xr, ylim = c(se_max, 0),
+    xaxt = if (log_axis) "n" else "s",
+    xlab = if (is.null(xlab)) (if (log_axis) x$natural_scale else x$analysis_scale) else xlab,
+    ylab = ylab, main = if (is.null(main)) sprintf("Funnel plot: %s", x$measure) else main, ...)
+  if (log_axis) {
+    tk <- msurv_axis_ticks(xr, TRUE)
+    graphics::axis(1, at = tk$at, labels = format(tk$labels, trim = TRUE, drop0trailing = TRUE))
+  }
+  shades <- NULL
+  if (!is.null(contours)) {
+    usr <- graphics::par("usr")
+    shades <- grDevices::gray(seq(0.55, 0.92, length.out = length(contours)))
+    graphics::rect(usr[1], usr[3], usr[2], usr[4], col = shades[1], border = NA)
+    fills <- c(shades[-1], "white")
+    for (j in seq_along(contours)) {
+      z <- stats::qnorm((1 + contours[j]) / 2)
+      graphics::polygon(c(-z * se_max * 1.2, 0, z * se_max * 1.2), c(se_max * 1.2, 0, se_max * 1.2),
+        col = fills[j], border = NA)
+    }
+    graphics::box()
+  }
+  if (pseudo) {
+    graphics::segments(center, 0, center - zc * se_max, se_max, lty = 3)
+    graphics::segments(center, 0, center + zc * se_max, se_max, lty = 3)
+  }
+  graphics::abline(v = center, lty = 2, col = "gray30")
+  if (!is.null(contours)) graphics::abline(v = 0, col = "gray40")
+  graphics::points(x$yi[!filled], x$sei[!filled], pch = 19)
+  if (any(filled)) graphics::points(x$yi[filled], x$sei[filled], pch = 21, bg = "white")
+  if (studlab) graphics::text(x$yi, x$sei, labels = x$study, pos = 4, cex = 0.7)
+  if (!is.null(contours) && legend) {
+    a <- 1 - contours
+    labs <- c(sprintf("p < %s", format(a[1])),
+      if (length(a) > 1) sprintf("%s < p < %s", format(a[-length(a)]), format(a[-1])),
+      sprintf("p > %s", format(a[length(a)])))
+    graphics::legend("topright", legend = labs, fill = c(shades, "white"), bty = "o",
+      bg = "white", cex = 0.75)
+  }
+  invisible(list(type = "funnel", model = which_model, center = center, yi = x$yi,
+    sei = x$sei, filled = filled, contours = contours))
+}
+
+# Axis ticks for a forest region on the analysis scale. For ratio measures,
+# round natural-scale values, thinned so that labels do not overlap.
+msurv_axis_ticks <- function(xa, log_axis) {
+  if (!log_axis) {
+    at <- pretty(xa, n = 5)
+    at <- at[at >= xa[1] & at <= xa[2]]
+    return(list(at = at, labels = at))
+  }
+  cand <- c(0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4, 5, 10, 20, 50, 100)
+  ticks <- cand[log(cand) >= xa[1] & log(cand) <= xa[2]]
+  if (length(ticks) < 3L) {
+    ticks <- signif(exp(pretty(xa, n = 4)), 2)
+    ticks <- ticks[log(ticks) >= xa[1] & log(ticks) <= xa[2]]
+  }
+  min_gap <- diff(xa) / 9
+  keep <- 1 %in% ticks
+  out <- if (keep) 1 else ticks[1]
+  for (t in setdiff(ticks, out)) {
+    if (all(abs(log(t) - log(out)) >= min_gap)) out <- c(out, t)
+  }
+  out <- sort(out)
+  list(at = log(out), labels = out)
+}
+
+# Generic row-based forest drawer used by the leave-one-out, cumulative, and
+# subgroup forest plots. `rows` has columns label, estimate, lower, upper,
+# kind ("study", "pooled", "header"), size, and right-hand text columns.
+msurv_rowforest <- function(rows, right, right_labs, left_lab, log_axis, xlab,
+                            title, footer = character(), refline = NULL,
+                            col.square = "gray30", col.diamond = "gray70", cex = 0.9) {
+  n <- nrow(rows)
+  y <- rev(seq_len(n))
+  y_head <- n + 1
+  ylim <- c(-2.2 - length(footer) * 0.8, y_head + 0.6)
+  op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA)
+  on.exit(graphics::par(op), add = TRUE)
+  graphics::plot.new()
+  graphics::plot.window(xlim = c(0, 1), ylim = ylim)
+  gap <- graphics::strwidth("MM", cex = cex)
+  lw <- max(graphics::strwidth(c(rows$label, left_lab), cex = cex)) + gap
+  rw <- vapply(seq_along(right), function(j) {
+    max(graphics::strwidth(c(right[[j]], right_labs[j]), cex = cex)) + gap
+  }, numeric(1))
+  f0 <- lw + gap / 2
+  f1 <- 1 - sum(rw) - gap / 2
+  right_x <- 1 - c(rev(cumsum(rev(rw))), 0)
+
+  ok <- is.finite(rows$estimate)
+  rng <- range(c(rows$lower[ok], rows$upper[ok], 0), finite = TRUE)
+  xa <- rng + c(-1, 1) * 0.04 * diff(rng)
+  map <- function(v) f0 + (v - xa[1]) / diff(xa) * (f1 - f0)
+
+  graphics::text(0, y_head, left_lab, adj = c(0, 0.5), font = 2, cex = cex)
+  graphics::text((f0 + f1) / 2, y_head, title, font = 2, cex = cex)
+  for (j in seq_along(right)) {
+    graphics::text(right_x[j + 1] - gap / 2, y_head, right_labs[j], adj = c(1, 0.5), font = 2, cex = cex)
+  }
+  graphics::segments(0, y_head - 0.5, 1, y_head - 0.5, col = "gray50")
+  bold <- ifelse(rows$kind %in% c("pooled", "header"), 2, 1)
+  graphics::text(ifelse(rows$kind == "study", gap / 2, 0), y, rows$label, adj = c(0, 0.5),
+    cex = cex, font = bold)
+  for (j in seq_along(right)) {
+    graphics::text(right_x[j + 1] - gap / 2, y, right[[j]], adj = c(1, 0.5), cex = cex, font = bold)
+  }
+  graphics::segments(map(0), 0.4, map(0), y_head - 0.5, col = "gray40")
+  if (!is.null(refline)) graphics::segments(map(refline), 0.4, map(refline), y_head - 0.5, lty = 2, col = "gray60")
+  for (i in which(ok)) {
+    if (rows$kind[i] == "pooled") {
+      graphics::polygon(map(c(rows$lower[i], rows$estimate[i], rows$upper[i], rows$estimate[i])),
+        y[i] + c(0, 0.35, 0, -0.35), col = col.diamond, border = "black")
+    } else {
+      graphics::segments(map(rows$lower[i]), y[i], map(rows$upper[i]), y[i])
+      graphics::points(map(rows$estimate[i]), y[i], pch = 22, bg = col.square, col = col.square,
+        cex = cex * rows$size[i])
+    }
+  }
+  tk <- msurv_axis_ticks(xa, log_axis)
+  at <- tk$at
+  ticks <- tk$labels
+  graphics::segments(f0, 0.2, f1, 0.2)
+  graphics::segments(map(at), 0.2, map(at), 0)
+  graphics::text(map(at), -0.3, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
+  graphics::text((f0 + f1) / 2, -1, xlab, cex = cex)
+  for (j in seq_along(footer)) {
+    graphics::text(0, -1.8 - (j - 1) * 0.8, footer[j], adj = c(0, 0.5), cex = cex * 0.85)
+  }
+  invisible(list(rows = rows, xlim = if (log_axis) exp(xa) else xa, log_axis = log_axis))
+}
+
+msurv_fmt_ci <- function(est, lo, hi, log_axis, digits) {
+  d <- function(v) msurv_pretty_num(if (log_axis) exp(v) else v, digits)
+  ifelse(is.finite(est), sprintf("%s [%s; %s]", d(est), d(lo), d(hi)), "")
+}
+
+msurv_seq_forest <- function(tab, fit, labels, left_lab, title, footer, backtransf,
+                             digits, full = NULL, xlab = NULL, ...) {
+  log_axis <- isTRUE(backtransf) && identical(fit$transform, "exp")
+  rows <- data.frame(label = labels, estimate = tab$estimate, lower = tab$lower,
+    upper = tab$upper, kind = "study", size = 1.2, stringsAsFactors = FALSE)
+  i2 <- ifelse(is.finite(tab$I2), sprintf("%.0f%%", tab$I2), "")
+  if (!is.null(full)) {
+    rows <- rbind(rows, data.frame(label = "All studies", estimate = full$estimate,
+      lower = full$lower, upper = full$upper, kind = "pooled", size = 1))
+    i2 <- c(i2, if (is.finite(full$I2)) sprintf("%.0f%%", full$I2) else "")
+  }
+  right <- list(msurv_fmt_ci(rows$estimate, rows$lower, rows$upper, log_axis, digits), i2)
+  msurv_rowforest(rows, right,
+    c(sprintf("Estimate [%d%% CI]", round(100 * fit$level)), "I2"), left_lab, log_axis,
+    if (is.null(xlab)) (if (log_axis) fit$natural_scale else fit$analysis_scale) else xlab,
+    title, footer = footer, refline = if (!is.null(full)) full$estimate else NULL, ...)
+}
+
+#' Forest Plots for Leave-One-Out, Cumulative, and Subgroup Analyses
+#'
+#' Forest plots for the results of [leaveoneout()], [cumulative()], and
+#' [subgroup()]. Each row shows a pooled estimate with its confidence interval
+#' and `I2`; ratio measures are drawn on the log scale and labelled on the
+#' natural scale. The leave-one-out plot ends with the estimate from all
+#' studies, drawn as a diamond with a dashed reference line. The subgroup plot
+#' shows the studies within each subgroup, a diamond per subgroup, the overall
+#' estimate, and the test for subgroup differences.
+#'
+#' @param x A `leaveoneout.metasurv`, `cumulative.metasurv`, or
+#'   `subgroup.metasurv` object.
+#' @param backtransf Label ratio measures on the natural scale.
+#' @param digits Digits for estimates and intervals.
+#' @param xlab Optional axis label.
+#' @param overall For subgroups: also draw the overall estimate.
+#' @param ... Passed to the drawing engine (`col.square`, `col.diamond`,
+#'   `cex`).
+#' @return Invisibly, the plotted rows and axis settings.
+#' @name forest.sequence
+NULL
+
+#' @rdname forest.sequence
+#' @export
+forest.leaveoneout.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL, ...) {
+  fit <- attr(x, "fit")
+  msurv_seq_forest(x, fit, paste("Omitting", x$omitted), "Study omitted",
+    sprintf("Leave-one-out: %s", fit$measure),
+    footer = sprintf("Model: %s; %s", attr(x, "model"),
+      if (attr(x, "model") == "random") sprintf("tau2: %s", fit$method_tau) else "inverse variance"),
+    backtransf = backtransf, digits = digits, full = attr(x, "full"), xlab = xlab, ...)
+}
+
+#' @rdname forest.sequence
+#' @export
+forest.cumulative.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL, ...) {
+  fit <- attr(x, "fit")
+  msurv_seq_forest(x, fit, paste("+", x$added), "Study added",
+    sprintf("Cumulative meta-analysis: %s", fit$measure),
+    footer = sprintf("Model: %s; each row pools the studies up to and including that row",
+      attr(x, "model")),
+    backtransf = backtransf, digits = digits, full = NULL, xlab = xlab, ...)
+}
+
+#' @rdname forest.sequence
+#' @export
+forest.subgroup.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL,
+                                     overall = TRUE, ...) {
+  fit <- x$fit
+  log_axis <- isTRUE(backtransf) && identical(fit$transform, "exp")
+  zc <- stats::qnorm((1 + fit$level) / 2)
+  blocks <- lapply(seq_len(nrow(x$groups)), function(g) {
+    f <- x$fits[[g]]
+    s <- x$groups[g, ]
+    w <- f[[x$model]]$weights
+    if (is.null(w)) w <- 1 / f$vi
+    rbind(
+      data.frame(label = s$group, estimate = NA_real_, lower = NA_real_, upper = NA_real_,
+        kind = "header", size = 1, i2 = "", stringsAsFactors = FALSE),
+      data.frame(label = f$study, estimate = f$yi, lower = f$yi - zc * f$sei,
+        upper = f$yi + zc * f$sei, kind = "study", size = 0.6 + 2.4 * sqrt(w / max(w)),
+        i2 = "", stringsAsFactors = FALSE),
+      data.frame(label = sprintf("Subtotal (k = %d)", f$k), estimate = s$estimate,
+        lower = s$lower, upper = s$upper, kind = "pooled", size = 1,
+        i2 = if (is.finite(s$I2)) sprintf("%.0f%%", s$I2) else "", stringsAsFactors = FALSE)
+    )
+  })
+  rows <- do.call(rbind, blocks)
+  if (overall) {
+    o <- msurv_row_summary(fit, x$model)
+    rows <- rbind(rows, data.frame(label = sprintf("Overall (k = %d)", fit$k),
+      estimate = o$estimate, lower = o$lower, upper = o$upper, kind = "pooled", size = 1,
+      i2 = if (is.finite(o$I2)) sprintf("%.0f%%", o$I2) else "", stringsAsFactors = FALSE))
+  }
+  right <- list(msurv_fmt_ci(rows$estimate, rows$lower, rows$upper, log_axis, digits), rows$i2)
+  footer <- sprintf("Test for subgroup differences: Q = %.2f (df = %d), p = %s",
+    x$test$Q, x$test$df, format.pval(x$test$p, digits = 3))
+  msurv_rowforest(rows, right, c(sprintf("Estimate [%d%% CI]", round(100 * fit$level)), "I2"),
+    "Study", log_axis,
+    if (is.null(xlab)) (if (log_axis) fit$natural_scale else fit$analysis_scale) else xlab,
+    sprintf("Subgroups: %s", fit$measure), footer = footer, ...)
+}
