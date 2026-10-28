@@ -6,6 +6,42 @@ msurv_assert_probability <- function(x, arg) {
   }
 }
 
+msurv_prepare_level <- function(level, n, arg = "level") {
+  if (!is.numeric(level) || !length(level) || anyNA(level) ||
+      any(level <= 0 | level >= 1)) {
+    stop(sprintf("`%s` must contain numbers strictly between 0 and 1.", arg),
+      call. = FALSE
+    )
+  }
+  as.numeric(msurv_recycle_or_fail(level, n, arg))
+}
+
+msurv_ci_asymmetry_warning <- function(est, lower, upper, rows, scale_label) {
+  a <- upper - est
+  b <- est - lower
+  asym <- abs(a - b) / (a + b)
+  bad <- rows & is.finite(asym) & asym > 0.25
+  if (any(bad)) {
+    warning(sprintf(paste0(
+      "Rows %s have confidence intervals that are clearly asymmetric on the %s ",
+      "scale (half-widths differ by more than 25%%). The standard error is the ",
+      "average of the two half-widths; check for a typo or an interval reported ",
+      "on another scale."), paste(which(bad), collapse = ", "), scale_label),
+      call. = FALSE
+    )
+  }
+  invisible(bad)
+}
+
+msurv_ignored_input_warning <- function(rows, what) {
+  if (any(rows)) {
+    warning(sprintf(
+      "Rows %s also supply %s, which were ignored; check that the inputs describe the same estimate.",
+      paste(which(rows), collapse = ", "), what
+    ), call. = FALSE)
+  }
+}
+
 msurv_assert_choice <- function(x, choices, arg) {
   if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% choices) {
     stop(sprintf(
@@ -97,8 +133,6 @@ msurv_standardize_log_ratio <- function(ratio = NULL,
                                         ratio_name = "ratio",
                                         log_name = "log_ratio",
                                         metadata = list()) {
-  msurv_assert_probability(level, "level")
-
   n <- msurv_common_length(c(
     list(
       ratio = ratio,
@@ -121,6 +155,7 @@ msurv_standardize_log_ratio <- function(ratio = NULL,
   se <- as.numeric(msurv_recycle_or_fail(se, n, "se"))
   log_ratio <- as.numeric(msurv_recycle_or_fail(log_ratio, n, log_name))
   study <- msurv_prepare_study(study, n)
+  level <- msurv_prepare_level(level, n)
 
   metadata_out <- lapply(names(metadata), function(name) {
     metadata[[name]]
@@ -137,6 +172,10 @@ msurv_standardize_log_ratio <- function(ratio = NULL,
   invalid_direct <- !direct_complete & direct_partial
   invalid_ci <- !direct_complete & ci_partial
   missing_row <- !direct_complete & !ci_complete
+  msurv_ignored_input_warning(
+    direct_complete & ci_count > 0L,
+    sprintf("`%s`, `lower` or `upper` next to a complete (`%s`, `se`) input", ratio_name, log_name)
+  )
 
   if (any(invalid_direct)) {
     stop(sprintf(
@@ -194,7 +233,7 @@ msurv_standardize_log_ratio <- function(ratio = NULL,
       !is.finite(ratio) | !is.finite(lower) | !is.finite(upper) |
         ratio <= 0 | lower <= 0 | upper <= 0
     )
-    bad_order <- ci_rows & !(lower < ratio & ratio < upper)
+    bad_order <- ci_rows & !(lower <= ratio & ratio <= upper & lower < upper)
 
     if (any(bad_ratio)) {
       stop(sprintf(
@@ -206,15 +245,16 @@ msurv_standardize_log_ratio <- function(ratio = NULL,
 
     if (any(bad_order)) {
       stop(sprintf(
-        "Rows %s have incoherent confidence intervals; each row must satisfy `lower < %s < upper`.",
+        "Rows %s have incoherent confidence intervals; each row must satisfy `lower <= %s <= upper` with `lower < upper`.",
         paste(which(bad_order), collapse = ", "),
         ratio_name
       ), call. = FALSE)
     }
 
-    zcrit <- stats::qnorm((1 + level) / 2)
+    zcrit <- stats::qnorm((1 + level[ci_rows]) / 2)
     yi[ci_rows] <- log(ratio[ci_rows])
     sei[ci_rows] <- (log(upper[ci_rows]) - log(lower[ci_rows])) / (2 * zcrit)
+    msurv_ci_asymmetry_warning(log(ratio), log(lower), log(upper), ci_rows, "log")
   }
 
   out <- data.frame(
@@ -243,8 +283,6 @@ msurv_standardize_raw_effect <- function(estimate = NULL,
                                          lower_bound = NULL,
                                          upper_bound = NULL,
                                          metadata = list()) {
-  msurv_assert_probability(level, "level")
-
   n <- msurv_common_length(c(
     list(
       estimate = estimate,
@@ -265,6 +303,7 @@ msurv_standardize_raw_effect <- function(estimate = NULL,
   upper <- as.numeric(msurv_recycle_or_fail(upper, n, "upper"))
   se <- as.numeric(msurv_recycle_or_fail(se, n, "se"))
   study <- msurv_prepare_study(study, n)
+  level <- msurv_prepare_level(level, n)
 
   metadata_out <- lapply(names(metadata), function(name) {
     metadata[[name]]
@@ -272,6 +311,10 @@ msurv_standardize_raw_effect <- function(estimate = NULL,
   names(metadata_out) <- names(metadata)
 
   direct_complete <- !is.na(estimate) & !is.na(se)
+  msurv_ignored_input_warning(
+    direct_complete & (!is.na(lower) | !is.na(upper)),
+    "`lower` or `upper` next to a complete (estimate, `se`) input"
+  )
   ci_complete <- !is.na(estimate) & !is.na(lower) & !is.na(upper)
   invalid_direct <- is.na(estimate) & !is.na(se)
   ci_count <- (!is.na(estimate)) + (!is.na(lower)) + (!is.na(upper))
@@ -353,7 +396,7 @@ msurv_standardize_raw_effect <- function(estimate = NULL,
   if (any(!direct_complete)) {
     ci_rows <- !direct_complete
     bad_ci <- ci_rows & (!is.finite(estimate) | !is.finite(lower) | !is.finite(upper))
-    bad_order <- ci_rows & !(lower < estimate & estimate < upper)
+    bad_order <- ci_rows & !(lower <= estimate & estimate <= upper & lower < upper)
 
     if (any(bad_ci)) {
       stop(sprintf(
@@ -364,20 +407,21 @@ msurv_standardize_raw_effect <- function(estimate = NULL,
     }
 
     validate_bounds(estimate, ci_rows, estimate_name)
-    validate_bounds(lower, ci_rows, "lower")
-    validate_bounds(upper, ci_rows, "upper")
+    # Wald limits of a bounded quantity may legitimately cross the bound,
+    # so only the point estimate is range-checked.
 
     if (any(bad_order)) {
       stop(sprintf(
-        "Rows %s have incoherent confidence intervals; each row must satisfy `lower < %s < upper`.",
+        "Rows %s have incoherent confidence intervals; each row must satisfy `lower <= %s <= upper` with `lower < upper`.",
         paste(which(bad_order), collapse = ", "),
         estimate_name
       ), call. = FALSE)
     }
 
-    zcrit <- stats::qnorm((1 + level) / 2)
+    zcrit <- stats::qnorm((1 + level[ci_rows]) / 2)
     yi[ci_rows] <- estimate[ci_rows]
     sei[ci_rows] <- (upper[ci_rows] - lower[ci_rows]) / (2 * zcrit)
+    msurv_ci_asymmetry_warning(estimate, lower, upper, ci_rows, "analysis")
   }
 
   out <- data.frame(
@@ -545,6 +589,12 @@ msurv_attach_contract <- function(dat,
     )
   }
   reverse <- direction == "comparator_vs_experimental"
+  if (any(reverse & dat$extraction_method == "arm_level_delta")) {
+    stop(paste0(
+      "`direction` cannot be reversed for arm-level input: ",
+      "`experimental_estimate` and `comparator_estimate` already fix the orientation."
+    ), call. = FALSE)
+  }
   dat$yi[reverse] <- -dat$yi[reverse]
   dat$direction <- "experimental_vs_comparator"
   metadata <- msurv_estimand_metadata(
