@@ -11,6 +11,7 @@ radial(
   xlab = NULL,
   ylab = NULL,
   main = NULL,
+  style = NULL,
   ...
 )
 }
@@ -22,6 +23,9 @@ radial(
 \item{studlab}{Label the points with the study names.}
 
 \item{xlab, ylab, main}{Axis labels and title.}
+
+\item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
+\code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
 
 \item{...}{Passed to \code{\link[graphics:plot.default]{graphics::plot()}}.}
 }

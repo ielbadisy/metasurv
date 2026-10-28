@@ -154,6 +154,8 @@ print.subgroup.metasurv <- function(x, digits = 3, ...) {
 #' @param model Model to use; defaults to random effects when available.
 #' @param studlab Label the points with the study names.
 #' @param xlab,ylab,main Axis labels and title.
+#' @param style A [msurvstyle()] object or a theme name; defaults to
+#'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to [graphics::plot()].
 #' @return Invisibly, a data frame with the two coordinates per study.
 #' @references Baujat B, Mahe C, Pignon JP, Hill C (2002). A graphical method
@@ -161,7 +163,7 @@ print.subgroup.metasurv <- function(x, digits = 3, ...) {
 #'   meta-analysis of 65 trials. Statistics in Medicine 21, 2641-2652.
 #' @export
 baujat <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
-                   main = NULL, ...) {
+                   main = NULL, style = NULL, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   if (x$k < 3L) stop("A Baujat plot requires at least three studies.", call. = FALSE)
   model <- msurv_preferred_model(x, model)
@@ -172,7 +174,10 @@ baujat <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
     r <- msurv_refit(x, -i, model = model)[[model]]
     (r$estimate - mu)^2 / r$se^2
   }, numeric(1))
-  graphics::plot(contribution, influence, pch = 19,
+  st <- msurv_style(style)
+  op <- graphics::par(family = st$family)
+  on.exit(graphics::par(op), add = TRUE)
+  graphics::plot(contribution, influence, pch = 19, col = st$point,
     xlab = if (is.null(xlab)) (if (model == "fixed") "Contribution to overall heterogeneity" else
       "Squared Pearson residual") else xlab,
     ylab = if (is.null(ylab)) "Influence on overall result" else ylab,
@@ -193,6 +198,8 @@ baujat <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
 #' @param model Model to use; defaults to random effects when available.
 #' @param studlab Label the points with the study names.
 #' @param xlab,ylab,main Axis labels and title.
+#' @param style A [msurvstyle()] object or a theme name; defaults to
+#'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to [graphics::plot()].
 #' @return Invisibly, a data frame with the plotted coordinates.
 #' @references Galbraith RF (1988). A note on graphical presentation of
@@ -200,7 +207,7 @@ baujat <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
 #'   Medicine 7, 889-894.
 #' @export
 radial <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab = NULL,
-                   main = NULL, ...) {
+                   main = NULL, style = NULL, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   model <- msurv_preferred_model(x, model)
   tau2 <- if (model == "random") x$random$tau2 else 0
@@ -209,15 +216,18 @@ radial <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab = NULL,
   z <- x$yi * prec
   zc <- stats::qnorm((1 + x$level) / 2)
   xmax <- max(prec) * 1.05
-  graphics::plot(prec, z, pch = 19, xlim = c(0, xmax),
+  st <- msurv_style(style)
+  op <- graphics::par(family = st$family)
+  on.exit(graphics::par(op), add = TRUE)
+  graphics::plot(prec, z, pch = 19, col = st$point, xlim = c(0, xmax),
     ylim = range(c(z, 0, mu * xmax + c(-zc, zc), -zc, zc)),
     xlab = if (is.null(xlab)) "Precision, 1 / SE" else xlab,
     ylab = if (is.null(ylab)) "Standardized effect, estimate / SE" else ylab,
     main = if (is.null(main)) sprintf("Radial plot: %s", x$measure) else main, ...)
-  graphics::abline(0, mu, lwd = 1.5)
-  graphics::abline(zc, mu, lty = 2, col = "gray40")
-  graphics::abline(-zc, mu, lty = 2, col = "gray40")
-  graphics::abline(h = 0, col = "gray80")
+  graphics::abline(0, mu, lwd = 1.5 * st$lwd, col = st$fit)
+  graphics::abline(zc, mu, lty = 2, col = st$refline, lwd = st$lwd)
+  graphics::abline(-zc, mu, lty = 2, col = st$refline, lwd = st$lwd)
+  graphics::abline(h = 0, col = "gray80", lwd = st$lwd)
   if (studlab) graphics::text(prec, z, x$study, pos = 4, cex = 0.7, xpd = NA)
   invisible(data.frame(study = x$study, precision = prec, z = z, slope = mu))
 }
