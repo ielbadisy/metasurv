@@ -34,6 +34,7 @@ metarmstratio(
   adhoc_hakn = TRUE,
   prediction = c("auto", "always", "never"),
   level = 0.95,
+  ci_level = 0.95,
   allow_incompatible = FALSE,
   allow_dependent = FALSE
 )
@@ -80,10 +81,18 @@ random-effects result.}
 smaller than the conventional random-effects standard error.}
 
 \item{prediction}{Prediction-interval policy: \code{"auto"} computes an interval
-with at least five studies, \code{"always"} overrides that safeguard, and
-\code{"never"} suppresses it.}
+with at least five studies, \code{"always"} overrides that safeguard (at least
+three studies are still needed), and \code{"never"} suppresses it. The interval
+is \verb{mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)} with the conventional
+random-effects SE (Higgins, Thompson and Spiegelhalter 2009), whether or
+not \code{hakn} is used for the confidence interval of the mean.}
 
-\item{level}{Confidence level associated with \code{lower} and \code{upper}.}
+\item{level}{Confidence level for the pooled intervals.}
+
+\item{ci_level}{Confidence level of the published study-level
+intervals in \code{lower} and \code{upper} (usually 0.95). It is kept separate
+from \code{level} so that a 90\% pooled interval does not change how the
+published 95\% intervals are converted to standard errors.}
 
 \item{allow_incompatible}{Logical; if \code{FALSE}, incompatible RMST truncation
 times stop with an error. If \code{TRUE}, a warning is issued and the model is
