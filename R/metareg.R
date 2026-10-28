@@ -361,13 +361,20 @@ bubble <- function(x, ...) UseMethod("bubble")
 #' @param studlab Label the points with the study names.
 #' @param backtransf Label ratio measures on the natural scale.
 #' @param xlab,ylab,main Axis labels and title.
-#' @param col.points Fill colour of the bubbles.
+#' @param col.points Fill colour of the bubbles; overrides `style$bubble`.
+#' @param style A [msurvstyle()] object or a theme name; defaults to
+#'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to [graphics::plot()].
 #' @return Invisibly, a list with the plotted points and fitted line.
 #' @export
 bubble.metareg <- function(x, mod = 1L, ci = TRUE, pi = FALSE, studlab = FALSE,
                            backtransf = TRUE, xlab = NULL, ylab = NULL, main = NULL,
-                           col.points = "gray70", ...) {
+                           col.points = NULL, style = NULL, ...) {
+  st <- msurv_style(style)
+  if (is.null(col.points)) col.points <- st$bubble
+  lwd <- st$lwd
+  op <- graphics::par(family = st$family)
+  on.exit(graphics::par(op), add = TRUE)
   if (x$p < 2L) stop("The model has no moderator to plot.", call. = FALSE)
   mod_names <- colnames(x$X)[-1]
   j <- if (is.character(mod)) match(mod, mod_names) else as.integer(mod)
@@ -392,16 +399,16 @@ bubble.metareg <- function(x, mod = 1L, ci = TRUE, pi = FALSE, studlab = FALSE,
     tk <- msurv_axis_ticks(yr, TRUE)
     graphics::axis(2, at = tk$at, labels = format(tk$labels, trim = TRUE, drop0trailing = TRUE), las = 1)
   }
-  graphics::abline(h = 0, col = "gray80")
+  graphics::abline(h = 0, col = "gray80", lwd = lwd)
   if (pi) {
-    graphics::lines(grid, pr$pi_lower, lty = 3)
-    graphics::lines(grid, pr$pi_upper, lty = 3)
+    graphics::lines(grid, pr$pi_lower, lty = 3, col = st$fit, lwd = lwd)
+    graphics::lines(grid, pr$pi_upper, lty = 3, col = st$fit, lwd = lwd)
   }
   if (ci) {
     graphics::polygon(c(grid, rev(grid)), c(pr$lower, rev(pr$upper)),
-      col = grDevices::adjustcolor("gray60", 0.3), border = NA)
+      col = grDevices::adjustcolor(st$band, 0.3), border = NA)
   }
-  graphics::lines(grid, pr$pred, lwd = 2)
+  graphics::lines(grid, pr$pred, lwd = 2 * lwd, col = st$fit)
   graphics::points(xv, x$yi, pch = 21, bg = col.points, cex = 0.8 + 3.2 * size)
   if (studlab) graphics::text(xv, x$yi, x$study, pos = 3, cex = 0.7)
   invisible(list(type = "bubble", mod = mod_names[j], x = xv, yi = x$yi,

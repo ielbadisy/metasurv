@@ -14,7 +14,8 @@
   xlab = NULL,
   ylab = NULL,
   main = NULL,
-  col.points = "gray70",
+  col.points = NULL,
+  style = NULL,
   ...
 )
 }
@@ -34,7 +35,10 @@ horizontal axis. Default: the first moderator.}
 
 \item{xlab, ylab, main}{Axis labels and title.}
 
-\item{col.points}{Fill colour of the bubbles.}
+\item{col.points}{Fill colour of the bubbles; overrides \code{style$bubble}.}
+
+\item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
+\code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
 
 \item{...}{Passed to \code{\link[graphics:plot.default]{graphics::plot()}}.}
 }
