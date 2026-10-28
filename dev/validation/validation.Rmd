@@ -283,6 +283,152 @@ data.frame(method = c("metasurv", "reconstructKM"),
   rmst_15 = c(rmst_of(own, 15), rmst_of(other, 15)))
 ```
 
+## 6. Meta-regression, sensitivity and small-study diagnostics
+
+Meta-regression is compared with `metafor::rma()` for each tau^2 estimator,
+with Wald and Knapp-Hartung inference, on simulated data with a continuous,
+a second continuous and a three-level categorical moderator.
+
+```{r mr-data}
+set.seed(3)
+km <- 14
+d6 <- data.frame(year = round(runif(km, 1995, 2022)), dose = runif(km),
+  grp = sample(c("A", "B", "C"), km, TRUE))
+v6 <- runif(km, 0.01, 0.08)
+y6 <- -0.3 + 0.02 * (d6$year - 2008) + rnorm(km, 0, sqrt(v6 + 0.04))
+ms6 <- function(tau = "REML", hakn = FALSE, adhoc = FALSE, model = "random") {
+  suppressWarnings(metasurv(yi = y6, vi = v6, measure = "Test", model = model,
+    method_tau = tau, hakn = hakn, adhoc_hakn = adhoc))
+}
+```
+
+```{r mr}
+nd <- cbind(2010, 0.5, 1, 0)
+results$metareg <- do.call(rbind, lapply(c("DL", "PM", "REML"), function(tau) {
+  do.call(rbind, lapply(c(FALSE, TRUE), function(h) {
+    own <- metareg(ms6(tau, h), ~ year + dose + grp, data = d6)
+    ref <- metafor::rma(y6, v6, mods = ~ year + dose + grp, data = d6, method = tau,
+      test = if (h) "knha" else "z", control = tight)
+    po <- predict(own, newmods = nd)
+    pr <- predict(ref, newmods = nd)
+    lab <- paste0(tau, if (h) " KH" else " Wald", ": ")
+    rbind(
+      check(paste0(lab, "coefficients"), own$b, as.numeric(ref$beta)),
+      check(paste0(lab, "SE"), own$coefficients$se, ref$se),
+      check(paste0(lab, "p-values"), own$coefficients$p, ref$pval),
+      check(paste0(lab, "tau2"), own$tau2, ref$tau2),
+      check(paste0(lab, "QM"), own$QM$statistic, ref$QM),
+      check(paste0(lab, "QM p"), own$QM$p, ref$QMp),
+      check(paste0(lab, "QE"), own$QE, ref$QE),
+      check(paste0(lab, "I2"), own$I2, ref$I2),
+      check(paste0(lab, "R2"), own$R2, ref$R2),
+      check(paste0(lab, "prediction"), unlist(po[1, ]),
+        c(pr$pred, pr$se, pr$ci.lb, pr$ci.ub, pr$pi.lb, pr$pi.ub))
+    )
+  }))
+}))
+own <- metareg(ms6("REML", TRUE, TRUE), ~ year, data = d6)
+ref <- metafor::rma(y6, v6, mods = ~ year, data = d6, method = "REML", test = "adhoc",
+  control = tight)
+own_fe <- metareg(ms6(model = "fixed"), ~ year, data = d6)
+ref_fe <- metafor::rma(y6, v6, mods = ~ year, data = d6, method = "FE")
+results$metareg <- rbind(results$metareg,
+  check("REML modified KH: SE", own$coefficients$se, ref$se),
+  check("FE: coefficients", own_fe$b, as.numeric(ref_fe$beta)),
+  check("FE: SE", own_fe$coefficients$se, ref_fe$se),
+  check("FE: QM", own_fe$QM$statistic, ref_fe$QM))
+results$metareg[, c("quantity", "abs_diff", "pass")]
+```
+
+Leave-one-out, cumulative and Baujat diagnostics against `metafor`
+(`leave1out()`, `cumul()`, `baujat()`); subgroup analysis against
+`meta::metagen(subgroup = )`. `cumul()` does not pass a control argument to its
+refits, so its tau^2 is accurate to about 1e-7 only.
+
+```{r sens}
+fit6 <- ms6()
+ref6 <- metafor::rma(y6, v6, method = "REML", control = tight)
+l1 <- leaveoneout(fit6)
+l2 <- metafor::leave1out(ref6)
+c1 <- cumulative(fit6, order = d6$year)
+c2 <- metafor::cumul(ref6, order = d6$year)
+pdf(NULL)
+b1 <- baujat(fit6)
+b2 <- metafor::baujat(ref6)
+fit6f <- ms6(model = "fixed")
+b3 <- baujat(fit6f)
+b4 <- metafor::baujat(metafor::rma(y6, v6, method = "FE"))
+invisible(dev.off())
+s1 <- subgroup(fit6, d6$grp)
+s2 <- meta::metagen(y6, sqrt(v6), subgroup = d6$grp, method.tau = "REML",
+  common = FALSE, control = tight)
+o <- match(s1$groups$group, s2$subgroup.levels)
+results$sensitivity <- rbind(
+  check("leave-one-out estimate", l1$estimate, l2$estimate),
+  check("leave-one-out SE", l1$se, l2$se),
+  check("leave-one-out tau2", l1$tau2, l2$tau2),
+  check("leave-one-out I2", l1$I2, l2$I2),
+  check("leave-one-out Q", l1$Q, l2$Q),
+  check("cumulative estimate (k >= 2)", c1$estimate[-1], c2$estimate[-1]),
+  check("cumulative SE (k >= 2)", c1$se[-1], c2$se[-1]),
+  check("cumulative tau2 (k >= 2)", c1$tau2[-1], c2$tau2[-1]),
+  check("Baujat x (REML)", b1$contribution, b2$x),
+  check("Baujat y (REML)", b1$influence, b2$y),
+  check("Baujat x (FE)", b3$contribution, b4$x),
+  check("Baujat y (FE)", b3$influence, b4$y),
+  check("subgroup estimates", s1$groups$estimate, s2$TE.random.w[o]),
+  check("subgroup SE", s1$groups$se, s2$seTE.random.w[o]),
+  check("subgroup tau2", s1$groups$tau2, s2$tau2.w[o]),
+  check("test for subgroup differences Q", s1$test$Q, s2$Q.b.random),
+  check("test for subgroup differences p", s1$test$p, s2$pval.Q.b.random)
+)
+results$sensitivity[, c("quantity", "abs_diff", "pass")]
+```
+
+Egger's test against `metafor::regtest()` (both versions) and
+`meta::metabias()`; trim-and-fill against `metafor::trimfill()` on data with
+simulated small-study effects, for both estimators, both tau^2 methods and both
+sides.
+
+```{r bias}
+e1 <- eggertest(fit6, "lm")
+e2 <- metafor::regtest(ref6, model = "lm")
+e3 <- eggertest(fit6, "rma")
+e4 <- metafor::regtest(ref6, model = "rma")
+e5 <- meta::metabias(meta::metagen(y6, sqrt(v6)), method.bias = "Egger", k.min = 3)
+set.seed(11)
+kt <- 20
+vt <- runif(kt, 0.005, 0.1)
+yt <- 0.2 + rnorm(kt, 0, sqrt(vt)) + 1.2 * sqrt(vt)
+tf <- do.call(rbind, lapply(c("REML", "DL"), function(tau) {
+  do.call(rbind, lapply(c("L0", "R0"), function(est) {
+    do.call(rbind, lapply(c(1, -1), function(sgn) {
+      own <- trimfill(suppressWarnings(metasurv(yi = sgn * yt, vi = vt, measure = "Test",
+        method_tau = tau)), estimator = est)
+      ref <- metafor::trimfill(metafor::rma(sgn * yt, vt, method = tau, control = tight),
+        estimator = est)
+      lab <- sprintf("trim-and-fill %s %s %s: ", tau, est, own$side)
+      rbind(check(paste0(lab, "k0"), own$k0, ref$k0),
+        check(paste0(lab, "side"), own$side == ref$side, TRUE),
+        check(paste0(lab, "SE of k0"), own$se_k0, ref$se.k0),
+        check(paste0(lab, "estimate"), own$fit$random$estimate, as.numeric(ref$beta)),
+        check(paste0(lab, "tau2"), own$fit$random$tau2, ref$tau2))
+    }))
+  }))
+}))
+results$bias <- rbind(
+  check("Egger (lm) statistic", e1$statistic, e2$zval),
+  check("Egger (lm) p-value", e1$p, e2$pval),
+  check("Egger (lm) limit estimate", e1$limit, e2$est),
+  check("Egger (lm) statistic vs meta", e1$statistic, e5$statistic),
+  check("Egger (rma) statistic", e3$statistic, e4$zval),
+  check("Egger (rma) p-value", e3$p, e4$pval),
+  check("Egger (rma) limit estimate", e3$limit, e4$est),
+  tf
+)
+results$bias[, c("quantity", "abs_diff", "pass")]
+```
+
 ## Summary
 
 ```{r summary}
@@ -301,6 +447,17 @@ curves. BMC Medical Research Methodology 12:9.
 Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of
 random-effects meta-analysis. Journal of the Royal Statistical Society A
 172:137-159.
+
+Baujat B, Mahe C, Pignon JP, Hill C (2002). A graphical method for exploring
+heterogeneity in meta-analyses: application to a meta-analysis of 65 trials.
+Statistics in Medicine 21:2641-2652.
+
+Duval S, Tweedie R (2000). Trim and fill: a simple funnel-plot-based method of
+testing and adjusting for publication bias in meta-analysis. Biometrics
+56:455-463.
+
+Egger M, Davey Smith G, Schneider M, Minder C (1997). Bias in meta-analysis
+detected by a simple, graphical test. BMJ 315:629-634.
 
 Knapp G, Hartung J (2003). Improved tests for a random effects meta-regression
 with a single covariate. Statistics in Medicine 22:2693-2710.
