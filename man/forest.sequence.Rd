@@ -11,7 +11,15 @@
 
 \method{forest}{cumulative.metasurv}(x, backtransf = TRUE, digits = 2, xlab = NULL, ...)
 
-\method{forest}{subgroup.metasurv}(x, backtransf = TRUE, digits = 2, xlab = NULL, overall = TRUE, ...)
+\method{forest}{subgroup.metasurv}(
+  x,
+  backtransf = TRUE,
+  digits = 2,
+  xlab = NULL,
+  overall = TRUE,
+  style = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{A \code{leaveoneout.metasurv}, \code{cumulative.metasurv}, or
@@ -24,9 +32,12 @@
 \item{xlab}{Optional axis label.}
 
 \item{...}{Passed to the drawing engine (\code{col.square}, \code{col.diamond},
-\code{cex}).}
+\code{cex}), which override the matching elements of \code{style}.}
 
 \item{overall}{For subgroups: also draw the overall estimate.}
+
+\item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
+\code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
 }
 \value{
 Invisibly, the plotted rows and axis settings.

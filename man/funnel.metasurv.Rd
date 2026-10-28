@@ -15,6 +15,7 @@
   ylab = "Standard error",
   main = NULL,
   legend = TRUE,
+  style = NULL,
   ...
 )
 }
@@ -35,6 +36,9 @@ example \code{c(0.90, 0.95, 0.99)}.}
 \item{xlab, ylab, main}{Axis labels and title.}
 
 \item{legend}{Add a legend for the contours.}
+
+\item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
+\code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
 
 \item{...}{Passed to \code{\link[graphics:plot.default]{graphics::plot()}}.}
 }
