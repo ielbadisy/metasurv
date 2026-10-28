@@ -49,8 +49,11 @@ random-effects result.}
 smaller than the conventional random-effects standard error.}
 
 \item{prediction}{Prediction-interval policy: \code{"auto"} computes an interval
-with at least five studies, \code{"always"} overrides that safeguard, and
-\code{"never"} suppresses it.}
+with at least five studies, \code{"always"} overrides that safeguard (at least
+three studies are still needed), and \code{"never"} suppresses it. The interval
+is \verb{mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)} with the conventional
+random-effects SE (Higgins, Thompson and Spiegelhalter 2009), whether or
+not \code{hakn} is used for the confidence interval of the mean.}
 
 \item{level}{Confidence level.}
 
