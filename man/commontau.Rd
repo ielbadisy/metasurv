@@ -17,6 +17,8 @@ A single positive number.
 \description{
 Returns the largest truncation time at which RMST is estimable in every arm
 of every study: the minimum, over studies and arms, of each arm's largest
-observed time. Using one common \code{tau} keeps the pooled RMST difference
+observed time (the default rule of \code{survRM2}). This is conservative when an
+arm's last observation is an event, since survival is then 0 and RMST could
+be extended. Using one common \code{tau} keeps the pooled RMST difference
 interpretable as a single estimand.
 }
