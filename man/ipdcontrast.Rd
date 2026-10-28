@@ -24,8 +24,10 @@ ipdcontrast(
 \item{experimental}{Value of \code{arm} that identifies the experimental arm.
 Every other value is treated as the comparator.}
 
-\item{tau}{RMST truncation time. One value, or one per study. Required for
-\code{"rmstdiff"}; \code{\link[=commontau]{commontau()}} gives a safe common choice.}
+\item{tau}{RMST truncation time. One value, or one per study (matched by
+name when \code{tau} is named, otherwise in order of first appearance of each
+study in \code{data}). Required for \code{"rmstdiff"}; \code{\link[=commontau]{commontau()}} gives a safe
+common choice.}
 
 \item{t}{Time point for \code{"survdiff"}.}
 
@@ -34,8 +36,9 @@ Every other value is treated as the comparator.}
 \value{
 A data frame with \code{study}, \code{estimate}, \code{se}, and the arm-level
 estimates when relevant (\code{experimental_estimate}, \code{comparator_estimate},
-\code{experimental_se}, \code{comparator_se}). HRs are returned on the HR scale with
-\code{se} on the log scale, matching \code{\link[=metahr]{metahr()}}.
+\code{experimental_se}, \code{comparator_se}). For \code{"hr"}, \code{estimate} is the log
+hazard ratio and \code{se} its standard error, as taken by
+\code{metahr(log_hr = , se = )}; the column \code{hr} gives the hazard ratio.
 }
 \description{
 Computes one treatment contrast per study from individual or reconstructed
