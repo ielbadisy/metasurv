@@ -314,17 +314,9 @@ forest.metasurv <- function(x,
 
   # Axis.
   y_axis <- y_bottom - 0.9
-  if (log_axis) {
-    cand <- c(0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4, 5, 10, 20, 50, 100)
-    ticks <- cand[log(cand) >= xlim_a[1] & log(cand) <= xlim_a[2]]
-    if (length(ticks) < 3L) ticks <- signif(exp(pretty(xlim_a, n = 4)), 2)
-    ticks <- ticks[log(ticks) >= xlim_a[1] & log(ticks) <= xlim_a[2]]
-    at <- log(ticks)
-  } else {
-    at <- pretty(xlim_a, n = 5)
-    at <- at[at >= xlim_a[1] & at <= xlim_a[2]]
-    ticks <- at
-  }
+  tk <- msurv_axis_ticks(xlim_a, log_axis)
+  at <- tk$at
+  ticks <- tk$labels
   graphics::segments(f0, y_axis, f1, y_axis)
   graphics::segments(map(at), y_axis, map(at), y_axis - 0.2)
   graphics::text(map(at), y_axis - 0.5, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
@@ -375,49 +367,6 @@ forest.metasurv <- function(x,
     log_axis = log_axis,
     hetstat = het_text,
     details = details_text
-  ))
-}
-
-#' Funnel Plot for `metasurv` Objects
-#'
-#' Draws a base-R funnel plot using the analysis-scale effect estimates and
-#' their standard errors.
-#'
-#' @param x A fitted `metasurv` object.
-#' @param model Model to use for the vertical reference line.
-#' @param xlab Optional x-axis label.
-#' @param ylab Optional y-axis label.
-#' @param ... Currently unused.
-#'
-#' @return Invisibly returns a list with the plotted data and settings.
-#' @export
-funnel.metasurv <- function(x,
-                            model = NULL,
-                            xlab = NULL,
-                            ylab = "Standard error",
-                            ...) {
-  which_model <- msurv_preferred_model(x, model)
-  center <- x[[which_model]]$estimate
-  se_max <- max(x$sei)
-
-  graphics::plot(
-    x$yi,
-    x$sei,
-    xlab = if (is.null(xlab)) x$analysis_scale else xlab,
-    ylab = ylab,
-    ylim = c(se_max, 0),
-    pch = 19,
-    main = sprintf("Funnel plot: %s", x$measure)
-  )
-  graphics::abline(v = center, lty = 2, col = "gray50")
-  graphics::text(x$yi, x$sei, labels = x$study, pos = 4, cex = 0.7)
-
-  invisible(list(
-    type = "funnel",
-    model = which_model,
-    center = center,
-    yi = x$yi,
-    sei = x$sei
   ))
 }
 
