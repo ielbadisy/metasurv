@@ -58,8 +58,10 @@ explicit sampling covariance matrix instead.
 The default random-effects model uses REML and a modified Hartung-Knapp
 confidence interval. The modification prevents the Hartung-Knapp standard
 error from becoming smaller than the conventional random-effects standard
-error. Prediction intervals use a t approximation and are suppressed by
-default with fewer than five studies. The explicit `prediction = "always"`
+error. Prediction intervals follow Higgins, Thompson and Spiegelhalter (2009):
+the conventional standard error of the pooled mean and a t distribution with
+k - 2 degrees of freedom. They are suppressed by default with fewer than five
+studies. The explicit `prediction = "always"`
 override is intended only for sensitivity analysis.
 
 `summary()` reports Q, I-squared, H-squared, tau-squared, and approximate
