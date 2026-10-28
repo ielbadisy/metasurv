@@ -14,6 +14,22 @@
   `survRM2` and `survival::survfit()` exactly.
 - New `commontau()`: largest truncation time estimable in every arm of every
   study.
+- New `metareg()`: mixed-effects meta-regression on a formula or numeric
+  moderators, with FE, DL, PM and REML tau-squared, Knapp-Hartung F test,
+  residual heterogeneity, R-squared, `predict()` with prediction intervals,
+  and a bubble plot (`bubble()`, also `plot()`).
+- New sensitivity tools: `leaveoneout()`, `cumulative()` and `subgroup()`
+  (with a between-subgroup Q test), each with a `forest()` method.
+- New diagnostic plots: `baujat()` and `radial()` (Galbraith).
+- New small-study tools: `eggertest()` (regression test, `lm` or `rma`
+  form) and `trimfill()` (Duval and Tweedie L0 and R0) with a `funnel()`
+  method that shows the filled studies.
+- `funnel()` gains contour-enhanced shading (`contours`), pseudo confidence
+  limits and study labels. Ratio-scale axes use thinned natural-scale ticks
+  in all plots.
+- REML tau-squared is refined by solving its score equation, which brings it
+  in line with `metafor` to about 1e-11.
+- `grDevices` (base R) added to Imports.
 - `survival` moved to Imports and is the only non-base dependency. The forest
   plot is now drawn with base graphics; `meta` is no longer used. Comparison
   packages are no longer in Suggests: numerical comparisons live in
