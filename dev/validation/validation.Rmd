@@ -1,0 +1,309 @@
+---
+title: "metasurv: numerical validation against established software"
+output:
+  html_document:
+    toc: true
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+devtools::load_all("../..", quiet = TRUE)
+library(survival)
+tol <- 1e-6
+check <- function(quantity, own, ref) {
+  data.frame(quantity = quantity, metasurv = own, reference = ref,
+    abs_diff = abs(own - ref), pass = abs(own - ref) < tol * pmax(1, abs(ref)))
+}
+results <- list()
+# metafor (and meta, which calls it) stops its PM and REML iterations and the
+# Q-profile root search at about 1e-5 by default; metasurv solves them to
+# machine precision. The reference fits use tight tolerances.
+tight <- list(tol = 1e-12, threshold = 1e-14, maxiter = 1000)
+```
+
+`metasurv` depends only on `survival`. Every estimator is implemented in the
+package itself. This document compares each quantity with an established
+reference implementation: `metafor`, `meta`, `survRM2`, `survival`,
+`reconstructKM` and a direct port of the Guyot et al. (2012) appendix code.
+These reference packages are needed only to build this document; they are not
+package dependencies. A comparison passes when the relative difference is below
+`r tol`.
+
+Session: `r R.version.string`; `metafor` `r packageVersion("metafor")`,
+`meta` `r packageVersion("meta")`, `survRM2` `r packageVersion("survRM2")`,
+`reconstructKM` `r packageVersion("reconstructKM")`,
+`survival` `r packageVersion("survival")`.
+
+## 1. Inverse-variance pooling against metafor
+
+```{r engine-data}
+yi <- log(c(0.45, 0.91, 0.60, 1.30, 0.50, 0.85, 1.10, 0.70))
+vi <- c(0.020, 0.015, 0.035, 0.025, 0.045, 0.010, 0.030, 0.022)
+k <- length(yi)
+fit_ms <- function(model, tau, hakn = FALSE, adhoc = FALSE) {
+  metasurv(yi = yi, vi = vi, study = paste("Study", seq_len(k)),
+    measure = "Hazard ratio", model = model, method_tau = tau,
+    hakn = hakn, adhoc_hakn = adhoc, prediction = "always", transform = "exp")
+}
+```
+
+```{r engine-fe}
+fe <- fit_ms("fixed", "DL")
+ref <- metafor::rma.uni(yi = yi, vi = vi, method = "FE")
+results$fixed <- rbind(
+  check("FE estimate", fe$fixed$estimate, as.numeric(ref$b)),
+  check("FE SE", fe$fixed$se, ref$se),
+  check("Q", fe$heterogeneity$Q, ref$QE),
+  check("Q p-value", fe$heterogeneity$Q_p, ref$QEp)
+)
+results$fixed
+```
+
+For each tau^2 estimator we compare the pooled mean, its SE, tau^2, the
+Q-profile interval for tau^2 (Viechtbauer 2007), I^2 and H^2.
+
+```{r engine-re}
+results$random <- do.call(rbind, lapply(c("DL", "PM", "REML"), function(tau) {
+  own <- fit_ms("random", tau)
+  ref <- metafor::rma.uni(yi = yi, vi = vi, method = tau, control = tight)
+  ci <- confint(ref, control = tight)$random
+  het <- own$heterogeneity
+  rbind(
+    check(paste(tau, "estimate"), own$random$estimate, as.numeric(ref$b)),
+    check(paste(tau, "SE"), own$random$se, ref$se),
+    check(paste(tau, "tau2"), own$random$tau2, ref$tau2),
+    check(paste(tau, "tau2 CI lower"), het$tau2_ci[1], ci["tau^2", "ci.lb"]),
+    check(paste(tau, "tau2 CI upper"), het$tau2_ci[2], ci["tau^2", "ci.ub"]),
+    check(paste(tau, "I2"), het$I2, ref$I2),
+    check(paste(tau, "H2"), het$H2, ref$H2)
+  )
+}))
+results$random
+```
+
+Hartung-Knapp inference (no truncation) against `metafor` with `test = "knha"`.
+
+```{r engine-hk}
+results$hk <- do.call(rbind, lapply(c("DL", "PM", "REML"), function(tau) {
+  own <- fit_ms("random", tau, hakn = TRUE, adhoc = FALSE)
+  ref <- metafor::rma.uni(yi = yi, vi = vi, method = tau, test = "knha",
+    control = tight)
+  rbind(
+    check(paste(tau, "HK SE"), own$random$se, ref$se),
+    check(paste(tau, "HK CI lower"), own$random$ci[1], ref$ci.lb),
+    check(paste(tau, "HK CI upper"), own$random$ci[2], ref$ci.ub)
+  )
+}))
+results$hk
+```
+
+## 2. Modified Hartung-Knapp and prediction interval against meta
+
+The modified Hartung-Knapp interval (Knapp and Hartung 2003) uses
+max(1, q) as the variance multiplier, which is `adhoc.hakn.ci = "se"` in
+`meta`. The prediction interval follows Higgins, Thompson and Spiegelhalter
+(2009): conventional SE of the pooled mean, t distribution on k - 2 degrees of
+freedom (`method.predict = "HTS"` in `meta`). Two data sets are used so that
+both branches of max(1, q) are exercised (q > 1 in the first, q < 1 in the
+second).
+
+```{r engine-meta}
+yi_hom <- log(c(0.80, 0.82, 0.79, 0.81, 0.80, 0.83, 0.78, 0.80))
+results$meta <- do.call(rbind, lapply(list(het = yi, hom = yi_hom), function(y) {
+  do.call(rbind, lapply(c("DL", "PM", "REML"), function(tau) {
+    own <- metasurv(yi = y, vi = vi, study = paste("Study", seq_len(k)),
+      measure = "Hazard ratio", model = "random", method_tau = tau,
+      hakn = TRUE, adhoc_hakn = TRUE, prediction = "always", transform = "exp")
+    ref <- meta::metagen(TE = y, seTE = sqrt(vi), common = FALSE,
+      method.tau = tau, method.random.ci = "HK", adhoc.hakn.ci = "se",
+      prediction = TRUE, method.predict = "HTS", control = tight)
+    lab <- paste(if (identical(y, yi)) "heterogeneous" else "homogeneous", tau)
+    rbind(
+      check(paste(lab, "mHK CI lower"), own$random$ci[1], ref$lower.random),
+      check(paste(lab, "mHK CI upper"), own$random$ci[2], ref$upper.random),
+      check(paste(lab, "PI lower"), own$random$prediction$interval[1], ref$lower.predict),
+      check(paste(lab, "PI upper"), own$random$prediction$interval[2], ref$upper.predict)
+    )
+  }))
+}))
+results$meta
+```
+
+## 3. Published examples
+
+Pignon et al. (2000) report log-rank O - E and V per trial; Riley et al.
+(2003) report log hazard ratios for overall and disease-free survival. Both data
+sets come from `metadat`.
+
+```{r published}
+data("dat.pignon2000", package = "metadat")
+p <- dat.pignon2000
+own <- metahr(oe = p$OmE, v = p$V, study = p$trial, outcome = "OS",
+  population = "nonmetastatic HNSCC", adjusted = FALSE, model = "fixed")
+ref <- metafor::rma.uni(p$OmE / p$V, vi = 1 / p$V, method = "FE")
+results$published <- rbind(
+  check("Pignon FE estimate", own$fixed$estimate, as.numeric(ref$b)),
+  check("Pignon FE SE", own$fixed$se, ref$se)
+)
+data("dat.riley2003", package = "metadat")
+for (endpoint in c("OS", "DFS")) {
+  r <- dat.riley2003[dat.riley2003$outcome == endpoint, ]
+  own <- metahr(log_hr = r$yi, se = r$sei, study = paste(endpoint, r$study),
+    outcome = endpoint, population = "neuroblastoma", adjusted = FALSE,
+    model = "random", method_tau = "DL", hakn = FALSE)
+  ref <- metafor::rma.uni(r$yi, vi = r$vi, method = "DL")
+  results$published <- rbind(results$published,
+    check(paste("Riley", endpoint, "estimate"), own$random$estimate, as.numeric(ref$b)),
+    check(paste("Riley", endpoint, "tau2"), own$random$tau2, ref$tau2))
+}
+results$published
+```
+
+## 4. Study-level contrasts from individual data
+
+RMST and its variance against `survRM2`; survival at a fixed time and the
+Greenwood SE against `survival::survfit`; the hazard ratio against
+`survival::coxph` (Efron ties).
+
+```{r ipd}
+set.seed(2026)
+sim_arm <- function(n, scale) {
+  tt <- rweibull(n, 1.2, scale); cc <- runif(n, 4, 30)
+  data.frame(time = pmin(tt, cc), status = as.integer(tt <= cc))
+}
+d <- rbind(cbind(sim_arm(150, 14), arm = "trt"), cbind(sim_arm(150, 10), arm = "ctl"))
+d$study <- "S"
+rm <- ipdcontrast(d, "rmstdiff", experimental = "trt", tau = 18)
+ref <- survRM2::rmst2(d$time, d$status, as.integer(d$arm == "trt"), tau = 18)
+ref_se <- (ref$unadjusted.result[1, 3] - ref$unadjusted.result[1, 2]) / (2 * qnorm(0.975))
+sv <- ipdcontrast(d, "survdiff", experimental = "trt", t = 12)
+sf <- summary(survfit(Surv(time, status) ~ arm, d), times = 12)
+hr <- ipdcontrast(d, "hr", experimental = "trt")
+cx <- coxph(Surv(time, status) ~ I(arm == "trt"), d, ties = "efron")
+results$ipd <- rbind(
+  check("RMST difference", rm$estimate, ref$unadjusted.result[1, 1]),
+  check("RMST difference SE", rm$se, ref_se),
+  check("S(12) experimental", sv$experimental_estimate, sf$surv[2]),
+  check("S(12) comparator", sv$comparator_estimate, sf$surv[1]),
+  check("Greenwood SE experimental", sv$experimental_se, sf$std.err[2]),
+  check("Greenwood SE comparator", sv$comparator_se, sf$std.err[1]),
+  check("log HR", hr$estimate, unname(coef(cx))),
+  check("HR", hr$hr, unname(exp(coef(cx)))),
+  check("log HR SE", hr$se, unname(sqrt(diag(vcov(cx)))))
+)
+results$ipd
+```
+
+## 5. Kaplan-Meier reconstruction
+
+`reconstructkm()` implements the algorithm of Guyot et al. (2012). Two
+deliberate departures from the published code are documented in
+`?reconstructkm`: the censoring guess in the last interval is capped by the
+number at risk only in the initial step, so that a reported total number of
+events is reached; and when the earlier intervals already account for all
+reported events, the last interval contributes no events. Here we compare the
+reconstruction with the true individual data behind a digitised curve and with
+`reconstructKM`, over repeated simulated curves.
+
+```{r recon}
+one_arm <- function(n, scale, noise = 0.003) {
+  x <- sim_arm(n, scale)
+  f <- survfit(Surv(time, status) ~ 1, x)
+  dig <- data.frame(time = c(0, rep(f$time, each = 2)),
+    surv = c(1, as.vector(rbind(c(1, f$surv[-length(f$surv)]), f$surv))))
+  dig$time <- pmax(dig$time + rnorm(nrow(dig), 0, 0.02), 0)
+  dig$surv <- pmin(pmax(dig$surv + rnorm(nrow(dig), 0, noise), 0), 1)
+  dig$time[1] <- 0; dig$surv[1] <- 1
+  trisk <- seq(0, 30, by = 6); trisk <- trisk[trisk <= max(dig$time)]
+  nrisk <- vapply(trisk, function(z) sum(x$time >= z), numeric(1))
+  list(true = x, dig = dig, trisk = trisk, nrisk = nrisk, events = sum(x$status))
+}
+rmst_of <- function(x, tau) {
+  f <- survfit(Surv(time, status) ~ 1, x)
+  keep <- f$time <= tau
+  sum(diff(c(0, f$time[keep], tau)) * c(1, f$surv[keep]))
+}
+# reconstructKM needs the clicks to stop at the last risk-table time and to end
+# on a vertical drop; the same cleaned clicks are used for both methods.
+rkm <- function(z) {
+  cl <- msurv_clean_km(z$dig$time, z$dig$surv, z$trisk)
+  dig <- data.frame(time = cl$time, surv = cl$surv)
+  dig <- dig[dig$time <= max(z$trisk), ]
+  while (nrow(dig) > 2 && dig$surv[nrow(dig)] >= dig$surv[nrow(dig) - 1])
+    dig <- dig[-nrow(dig), ]
+  f <- reconstructKM::format_raw_tabs(
+    raw_NAR = data.frame(time = z$trisk, NAR = z$nrisk),
+    raw_surv = data.frame(time = dig$time, survival = dig$surv))
+  r <- reconstructKM::KM_reconstruct(f$aug_NAR, f$aug_surv)
+  data.frame(time = r$IPD_time, status = r$IPD_event)
+}
+set.seed(2012)
+recon <- do.call(rbind, lapply(seq_len(100), function(b) {
+  z <- one_arm(150, 14)
+  own <- as.data.frame(suppressWarnings(reconstructkm(z$dig$time, z$dig$surv,
+    z$trisk, z$nrisk, totevents = z$events)))
+  other <- tryCatch(rkm(z), error = function(e) NULL)
+  data.frame(
+    n_true = nrow(z$true), n_own = nrow(own),
+    events_true = z$events, events_own = sum(own$status),
+    rmst_true = rmst_of(z$true, 18), rmst_own = rmst_of(own, 18),
+    rmst_rkm = if (is.null(other)) NA else rmst_of(other, 18))
+}))
+summary_recon <- data.frame(
+  measure = c("n recovered exactly", "reported events reached",
+    "largest |events - reported|",
+    "mean |RMST(18) error| metasurv", "mean |RMST(18) error| reconstructKM",
+    "reconstructKM failures"),
+  value = c(mean(recon$n_own == recon$n_true),
+    mean(recon$events_own == recon$events_true),
+    max(abs(recon$events_own - recon$events_true)),
+    mean(abs(recon$rmst_own - recon$rmst_true)),
+    mean(abs(recon$rmst_rkm - recon$rmst_true), na.rm = TRUE),
+    sum(is.na(recon$rmst_rkm))))
+summary_recon
+```
+
+When the reported total is not reached, `reconstructkm()` warns. This happens
+when the earlier intervals already hold more events than reported, or when too
+few patients remain at risk in the last interval.
+
+The KEYNOTE pembrolizumab curve shipped with `reconstructKM` gives a published
+example; both methods receive the same clicks and risk table.
+
+```{r recon-pembro}
+data(pembro_clicks, pembro_NAR, package = "reconstructKM")
+own <- as.data.frame(reconstructkm(pembro_clicks$time, pembro_clicks$survival,
+  pembro_NAR$time, pembro_NAR$NAR))
+f <- reconstructKM::format_raw_tabs(pembro_NAR, pembro_clicks)
+r <- reconstructKM::KM_reconstruct(f$aug_NAR, f$aug_surv)
+other <- data.frame(time = r$IPD_time, status = r$IPD_event)
+data.frame(method = c("metasurv", "reconstructKM"),
+  patients = c(nrow(own), nrow(other)),
+  events = c(sum(own$status), sum(other$status)),
+  rmst_15 = c(rmst_of(own, 15), rmst_of(other, 15)))
+```
+
+## Summary
+
+```{r summary}
+all <- do.call(rbind, results)
+data.frame(comparisons = nrow(all), passed = sum(all$pass),
+  max_abs_diff = signif(max(all$abs_diff), 3))
+all[!all$pass, ]
+```
+
+## References
+
+Guyot P, Ades AE, Ouwens MJ, Welton NJ (2012). Enhanced secondary analysis of
+survival data: reconstructing the data from published Kaplan-Meier survival
+curves. BMC Medical Research Methodology 12:9.
+
+Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of
+random-effects meta-analysis. Journal of the Royal Statistical Society A
+172:137-159.
+
+Knapp G, Hartung J (2003). Improved tests for a random effects meta-regression
+with a single covariate. Statistics in Medicine 22:2693-2710.
+
+Viechtbauer W (2007). Confidence intervals for the amount of heterogeneity in
+meta-analysis. Statistics in Medicine 26:37-52.
