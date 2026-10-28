@@ -47,7 +47,7 @@ one_meta_analysis <- function(k, n, mean_log_hr, tau, scenario, censor_rate) {
   }, numeric(2))
   valid <- is.finite(estimates[1, ]) & is.finite(estimates[2, ]) & estimates[2, ] > 0
   if (sum(valid) < 2L) return(NULL)
-  suppressWarnings(msurv_meta(
+  suppressWarnings(metasurv(
     yi = estimates[1, valid], sei = estimates[2, valid], measure = "Simulated HR",
     model = "random", method_tau = "REML", hakn = TRUE, adhoc_hakn = TRUE,
     prediction = "always"

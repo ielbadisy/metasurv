@@ -1,4 +1,4 @@
-# Generic inverse-variance engine: `msurv_meta()`
+# Generic inverse-variance engine: `metasurv()`
 
 ## Purpose
 

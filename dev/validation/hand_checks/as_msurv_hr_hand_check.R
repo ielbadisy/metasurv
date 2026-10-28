@@ -1,13 +1,13 @@
-# Hand-check validation for as_msurv_hr()
+# Hand-check validation for eshr()
 
 source("R/utils_validation.R")
-source("R/as_msurv_hr.R")
+source("R/eshr.R")
 
 zcrit <- stats::qnorm(0.975)
 expected_yi <- log(0.70)
 expected_se <- (log(0.98) - log(0.50)) / (2 * zcrit)
 
-observed <- as_msurv_hr(
+observed <- eshr(
   hr = 0.70,
   lower = 0.50,
   upper = 0.98,
@@ -21,7 +21,7 @@ stopifnot(
   isTRUE(all.equal(observed$vi, expected_se^2, tolerance = 1e-12))
 )
 
-direct <- as_msurv_hr(log_hr = expected_yi, se = expected_se)
+direct <- eshr(log_hr = expected_yi, se = expected_se)
 
 stopifnot(
   identical(direct$study, "Study 1"),
@@ -30,4 +30,4 @@ stopifnot(
   isTRUE(all.equal(direct$vi, expected_se^2, tolerance = 1e-12))
 )
 
-cat("as_msurv_hr hand checks passed\n")
+cat("eshr hand checks passed\n")

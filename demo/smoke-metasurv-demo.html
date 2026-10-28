@@ -1819,7 +1819,7 @@ currently implemented endpoint families:</p>
 </div>
 <div id="hazard-ratio" class="section level1" number="2">
 <h1><span class="header-section-number">2</span> Hazard ratio</h1>
-<pre class="r"><code>fit_hr &lt;- metasurv_hr(
+<pre class="r"><code>fit_hr &lt;- metahr(
   hr = smoke$hr,
   lower = smoke$hr_lower,
   upper = smoke$hr_upper,
@@ -1857,7 +1857,7 @@ confint(fit_hr, model = &quot;random&quot;, transf = TRUE, type = &quot;predicti
 </div>
 <div id="rmst-difference" class="section level1" number="3">
 <h1><span class="header-section-number">3</span> RMST difference</h1>
-<pre class="r"><code>fit_rmst_diff &lt;- metasurv_rmst_diff(
+<pre class="r"><code>fit_rmst_diff &lt;- metarmstdiff(
   estimate = smoke$rmst_diff,
   se = smoke$rmst_diff_se,
   tau = smoke$tau,
@@ -1891,7 +1891,7 @@ confint(fit_rmst_diff, model = &quot;random&quot;, transf = TRUE, type = &quot;p
 </div>
 <div id="rmst-ratio" class="section level1" number="4">
 <h1><span class="header-section-number">4</span> RMST ratio</h1>
-<pre class="r"><code>fit_rmst_ratio &lt;- metasurv_rmst_ratio(
+<pre class="r"><code>fit_rmst_ratio &lt;- metarmstratio(
   ratio = smoke$rmst_ratio,
   lower = smoke$rmst_ratio_lower,
   upper = smoke$rmst_ratio_upper,
@@ -1927,7 +1927,7 @@ confint(fit_rmst_ratio, model = &quot;random&quot;, transf = TRUE, type = &quot;
 <div id="fixed-time-survival-difference" class="section level1" number="5">
 <h1><span class="header-section-number">5</span> Fixed-time survival
 difference</h1>
-<pre class="r"><code>fit_survdiff &lt;- metasurv_survdiff(
+<pre class="r"><code>fit_survdiff &lt;- metasurvdiff(
   estimate = smoke$surv_diff,
   lower = smoke$surv_diff_lower,
   upper = smoke$surv_diff_upper,
@@ -1963,7 +1963,7 @@ confint(fit_survdiff, model = &quot;random&quot;, transf = TRUE, type = &quot;pr
 <div id="fixed-time-survival-ratio" class="section level1" number="6">
 <h1><span class="header-section-number">6</span> Fixed-time survival
 ratio</h1>
-<pre class="r"><code>fit_survratio &lt;- metasurv_survratio(
+<pre class="r"><code>fit_survratio &lt;- metasurvratio(
   ratio = smoke$surv_ratio,
   lower = smoke$surv_ratio_lower,
   upper = smoke$surv_ratio_upper,

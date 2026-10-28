@@ -1,7 +1,7 @@
-# Hand-check validation for msurv_meta()
+# Hand-check validation for metasurv()
 
 source("R/utils_validation.R")
-source("R/msurv_meta.R")
+source("R/metasurv.R")
 source("R/metasurv_methods.R")
 
 yi <- c(log(0.80), log(0.95), log(1.10))
@@ -11,7 +11,7 @@ w <- 1 / vi
 expected_fe <- sum(w * yi) / sum(w)
 expected_fe_se <- sqrt(1 / sum(w))
 
-fit_fe <- msurv_meta(
+fit_fe <- metasurv(
   yi = yi,
   vi = vi,
   study = c("A", "B", "C"),
@@ -28,7 +28,7 @@ stopifnot(
 q <- sum(w * (yi - expected_fe)^2)
 expected_tau2_dl <- max((q - (length(yi) - 1)) / (sum(w) - sum(w^2) / sum(w)), 0)
 
-fit_re <- msurv_meta(
+fit_re <- metasurv(
   yi = yi,
   vi = vi,
   study = c("A", "B", "C"),
@@ -42,4 +42,4 @@ stopifnot(
   isTRUE(all.equal(fit_re$random$tau2, expected_tau2_dl, tolerance = 1e-12))
 )
 
-cat("msurv_meta hand checks passed\n")
+cat("metasurv hand checks passed\n")

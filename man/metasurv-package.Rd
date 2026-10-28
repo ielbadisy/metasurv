@@ -2,7 +2,6 @@
 % Please edit documentation in R/metasurv-package.R
 \docType{package}
 \name{metasurv-package}
-\alias{metasurv}
 \alias{metasurv-package}
 \title{metasurv: Estimand-Aware Meta-Analysis for Time-to-Event Outcomes}
 \description{
@@ -11,8 +10,16 @@ time, and fixed-time survival contrasts while retaining explicit estimand,
 direction, time-horizon, and dependence metadata. Compatibility checks stop
 common forms of scientifically invalid pooling before model fitting.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/ielbadisy/metasurv}
+  \item Report bugs at \url{https://github.com/ielbadisy/metasurv/issues}
+}
+
+}
 \author{
-\strong{Maintainer}: Imad El-Badisy \email{maintainer@example.org}
+\strong{Maintainer}: Imad El Badisy \email{elbadisyimad@gmail.com}
 
 }
 \keyword{internal}

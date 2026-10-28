@@ -22,7 +22,7 @@
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `tau`.
 #' @export
-as_msurv_rmst_diff <- function(estimate = NULL,
+esrmstdiff <- function(estimate = NULL,
                                lower = NULL,
                                upper = NULL,
                                se = NULL,
@@ -103,7 +103,7 @@ as_msurv_rmst_diff <- function(estimate = NULL,
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `tau`.
 #' @export
-as_msurv_rmst_ratio <- function(ratio = NULL,
+esrmstratio <- function(ratio = NULL,
                                 lower = NULL,
                                 upper = NULL,
                                 se = NULL,
@@ -191,7 +191,7 @@ as_msurv_rmst_ratio <- function(ratio = NULL,
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `time`.
 #' @export
-as_msurv_survdiff <- function(estimate = NULL,
+essurvdiff <- function(estimate = NULL,
                               lower = NULL,
                               upper = NULL,
                               se = NULL,
@@ -275,7 +275,7 @@ as_msurv_survdiff <- function(estimate = NULL,
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `time`.
 #' @export
-as_msurv_survratio <- function(ratio = NULL,
+essurvratio <- function(ratio = NULL,
                                lower = NULL,
                                upper = NULL,
                                se = NULL,
@@ -341,41 +341,6 @@ as_msurv_survratio <- function(ratio = NULL,
   )
 }
 
-#' Standardize Published Median Survival Difference Inputs
-#'
-#' Converts median survival time differences into standardized meta-analytic
-#' inputs on the raw difference scale.
-#'
-#' @param estimate Median survival difference.
-#' @param lower Lower confidence limit for `estimate`.
-#' @param upper Upper confidence limit for `estimate`.
-#' @param se Standard error for `estimate`.
-#' @param study Optional study labels.
-#' @param level Confidence level associated with `lower` and `upper`.
-#'
-#' @return A data frame with `study`, `yi`, `sei`, and `vi`.
-#' @export
-as_msurv_median <- function(estimate = NULL,
-                            lower = NULL,
-                            upper = NULL,
-                            se = NULL,
-                            study = NULL,
-                            level = 0.95) {
-  .Deprecated(msg = paste0(
-    "Median-survival pooling is outside metasurv V1. Use ",
-    "`metamedian::metamedian_survival()` for validated median methods."
-  ))
-  msurv_standardize_raw_effect(
-    estimate = estimate,
-    lower = lower,
-    upper = upper,
-    se = se,
-    study = study,
-    level = level,
-    estimate_name = "estimate"
-  )
-}
-
 msurv_finalize_fit <- function(fit,
                                measure,
                                subclass,
@@ -398,16 +363,16 @@ msurv_finalize_fit <- function(fit,
 #'
 #' Fits a survival-native meta-analysis to published hazard-ratio summaries.
 #'
-#' @inheritParams as_msurv_hr
-#' @inheritParams msurv_meta
+#' @inheritParams eshr
+#' @inheritParams metasurv
 #'
-#' @return A fitted `metasurv_hr` object.
+#' @return A fitted `metahr` object.
 #' @param allow_incompatible Allow known incompatible estimand metadata with a
 #'   warning. This does not make the effects scientifically comparable.
 #' @param allow_dependent Allow repeated studies or shared controls with a
 #'   warning. The resulting independent-effects standard errors are not valid.
 #' @export
-metasurv_hr <- function(hr = NULL,
+metahr <- function(hr = NULL,
                         lower = NULL,
                         upper = NULL,
                         se = NULL,
@@ -438,7 +403,7 @@ metasurv_hr <- function(hr = NULL,
                         level = 0.95,
                         allow_incompatible = FALSE,
                         allow_dependent = FALSE) {
-  dat <- as_msurv_hr(
+  dat <- eshr(
     hr = hr,
     lower = lower,
     upper = upper,
@@ -470,7 +435,7 @@ metasurv_hr <- function(hr = NULL,
     allow_incompatible, allow_dependent
   )
 
-  msurv_meta(
+  metasurv(
     yi = dat$yi,
     vi = dat$vi,
     study = dat$study,
@@ -484,7 +449,7 @@ metasurv_hr <- function(hr = NULL,
     analysis_scale = "log(HR)",
     natural_scale = "hazard ratio",
     transform = "exp",
-    subclass = "metasurv_hr",
+    subclass = "metahr",
     input_data = dat,
     metadata = list(ph_assumption_note = "Hazard-ratio synthesis assumes a meaningful proportional-hazards contrast; aggregate HRs alone do not diagnose non-proportional hazards."),
     notes = "Hazard-ratio synthesis is reported on the natural HR scale but fitted on the log(HR) scale.",
@@ -496,17 +461,17 @@ metasurv_hr <- function(hr = NULL,
 #'
 #' Fits a meta-analysis to restricted mean survival time differences.
 #'
-#' @inheritParams as_msurv_rmst_diff
-#' @inheritParams msurv_meta
+#' @inheritParams esrmstdiff
+#' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible RMST truncation
 #'   times stop with an error. If `TRUE`, a warning is issued and the model is
 #'   fit anyway.
 #' @param allow_dependent Allow repeated studies or shared controls with a
 #'   warning. Independent-effects inference is then not valid.
 #'
-#' @return A fitted `metasurv_rmst_diff` object.
+#' @return A fitted `metarmstdiff` object.
 #' @export
-metasurv_rmst_diff <- function(estimate = NULL,
+metarmstdiff <- function(estimate = NULL,
                                lower = NULL,
                                upper = NULL,
                                se = NULL,
@@ -536,7 +501,7 @@ metasurv_rmst_diff <- function(estimate = NULL,
                                level = 0.95,
                                allow_incompatible = FALSE,
                                allow_dependent = FALSE) {
-  dat <- as_msurv_rmst_diff(
+  dat <- esrmstdiff(
     estimate = estimate,
     lower = lower,
     upper = upper,
@@ -567,7 +532,7 @@ metasurv_rmst_diff <- function(estimate = NULL,
     allow_incompatible, allow_dependent
   ))
 
-  msurv_meta(
+  metasurv(
     yi = dat$yi,
     vi = dat$vi,
     study = dat$study,
@@ -581,7 +546,7 @@ metasurv_rmst_diff <- function(estimate = NULL,
     analysis_scale = "RMST difference",
     natural_scale = "RMST difference",
     transform = "identity",
-    subclass = "metasurv_rmst_diff",
+    subclass = "metarmstdiff",
     input_data = dat,
     metadata = list(tau = msurv_unique_non_missing(dat$tau)),
     warnings = warnings
@@ -592,17 +557,17 @@ metasurv_rmst_diff <- function(estimate = NULL,
 #'
 #' Fits a meta-analysis to restricted mean survival time ratios.
 #'
-#' @inheritParams as_msurv_rmst_ratio
-#' @inheritParams msurv_meta
+#' @inheritParams esrmstratio
+#' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible RMST truncation
 #'   times stop with an error. If `TRUE`, a warning is issued and the model is
 #'   fit anyway.
 #' @param allow_dependent Allow repeated studies or shared controls with a
 #'   warning. Independent-effects inference is then not valid.
 #'
-#' @return A fitted `metasurv_rmst_ratio` object.
+#' @return A fitted `metarmstratio` object.
 #' @export
-metasurv_rmst_ratio <- function(ratio = NULL,
+metarmstratio <- function(ratio = NULL,
                                 lower = NULL,
                                 upper = NULL,
                                 se = NULL,
@@ -633,7 +598,7 @@ metasurv_rmst_ratio <- function(ratio = NULL,
                                 level = 0.95,
                                 allow_incompatible = FALSE,
                                 allow_dependent = FALSE) {
-  dat <- as_msurv_rmst_ratio(
+  dat <- esrmstratio(
     ratio = ratio,
     lower = lower,
     upper = upper,
@@ -665,7 +630,7 @@ metasurv_rmst_ratio <- function(ratio = NULL,
     missing_policy = "warn"
   )
 
-  msurv_meta(
+  metasurv(
     yi = dat$yi,
     vi = dat$vi,
     study = dat$study,
@@ -679,7 +644,7 @@ metasurv_rmst_ratio <- function(ratio = NULL,
     analysis_scale = "log(RMST ratio)",
     natural_scale = "RMST ratio",
     transform = "exp",
-    subclass = "metasurv_rmst_ratio",
+    subclass = "metarmstratio",
     input_data = dat,
     metadata = list(tau = msurv_unique_non_missing(dat$tau)),
     warnings = warnings
@@ -690,17 +655,17 @@ metasurv_rmst_ratio <- function(ratio = NULL,
 #'
 #' Fits a meta-analysis to fixed-time survival differences.
 #'
-#' @inheritParams as_msurv_survdiff
-#' @inheritParams msurv_meta
+#' @inheritParams essurvdiff
+#' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible fixed time points
 #'   stop with an error. If `TRUE`, a warning is issued and the model is fit
 #'   anyway.
 #' @param allow_dependent Allow repeated studies or shared controls with a
 #'   warning. Independent-effects inference is then not valid.
 #'
-#' @return A fitted `metasurv_survdiff` object.
+#' @return A fitted `metasurvdiff` object.
 #' @export
-metasurv_survdiff <- function(estimate = NULL,
+metasurvdiff <- function(estimate = NULL,
                               lower = NULL,
                               upper = NULL,
                               se = NULL,
@@ -730,7 +695,7 @@ metasurv_survdiff <- function(estimate = NULL,
                               level = 0.95,
                               allow_incompatible = FALSE,
                               allow_dependent = FALSE) {
-  dat <- as_msurv_survdiff(
+  dat <- essurvdiff(
     estimate = estimate,
     lower = lower,
     upper = upper,
@@ -761,7 +726,7 @@ metasurv_survdiff <- function(estimate = NULL,
     allow_incompatible, allow_dependent
   ))
 
-  msurv_meta(
+  metasurv(
     yi = dat$yi,
     vi = dat$vi,
     study = dat$study,
@@ -775,7 +740,7 @@ metasurv_survdiff <- function(estimate = NULL,
     analysis_scale = "Survival difference",
     natural_scale = "survival difference",
     transform = "identity",
-    subclass = "metasurv_survdiff",
+    subclass = "metasurvdiff",
     input_data = dat,
     metadata = list(time = msurv_unique_non_missing(dat$time)),
     warnings = warnings
@@ -786,17 +751,17 @@ metasurv_survdiff <- function(estimate = NULL,
 #'
 #' Fits a meta-analysis to fixed-time survival ratios.
 #'
-#' @inheritParams as_msurv_survratio
-#' @inheritParams msurv_meta
+#' @inheritParams essurvratio
+#' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible fixed time points
 #'   stop with an error. If `TRUE`, a warning is issued and the model is fit
 #'   anyway.
 #' @param allow_dependent Allow repeated studies or shared controls with a
 #'   warning. Independent-effects inference is then not valid.
 #'
-#' @return A fitted `metasurv_survratio` object.
+#' @return A fitted `metasurvratio` object.
 #' @export
-metasurv_survratio <- function(ratio = NULL,
+metasurvratio <- function(ratio = NULL,
                                lower = NULL,
                                upper = NULL,
                                se = NULL,
@@ -827,7 +792,7 @@ metasurv_survratio <- function(ratio = NULL,
                                level = 0.95,
                                allow_incompatible = FALSE,
                                allow_dependent = FALSE) {
-  dat <- as_msurv_survratio(
+  dat <- essurvratio(
     ratio = ratio,
     lower = lower,
     upper = upper,
@@ -859,7 +824,7 @@ metasurv_survratio <- function(ratio = NULL,
     allow_incompatible, allow_dependent
   ))
 
-  msurv_meta(
+  metasurv(
     yi = dat$yi,
     vi = dat$vi,
     study = dat$study,
@@ -873,57 +838,9 @@ metasurv_survratio <- function(ratio = NULL,
     analysis_scale = "log(Survival ratio)",
     natural_scale = "survival ratio",
     transform = "exp",
-    subclass = "metasurv_survratio",
+    subclass = "metasurvratio",
     input_data = dat,
     metadata = list(time = msurv_unique_non_missing(dat$time)),
     warnings = warnings
-  )
-}
-
-#' Meta-Analysis of Median Survival Differences
-#'
-#' Fits a meta-analysis to median survival time differences.
-#'
-#' @inheritParams as_msurv_median
-#' @inheritParams msurv_meta
-#'
-#' @return A fitted `metasurv_median` object.
-#' @export
-metasurv_median <- function(estimate = NULL,
-                            lower = NULL,
-                            upper = NULL,
-                            se = NULL,
-                            study = NULL,
-                            model = c("random", "fixed", "both"),
-                            method_tau = c("REML", "PM", "DL"),
-                            hakn = TRUE,
-                            adhoc_hakn = TRUE,
-                            prediction = c("auto", "always", "never"),
-                            level = 0.95) {
-  dat <- as_msurv_median(
-    estimate = estimate,
-    lower = lower,
-    upper = upper,
-    se = se,
-    study = study,
-    level = level
-  )
-
-  msurv_meta(
-    yi = dat$yi,
-    vi = dat$vi,
-    study = dat$study,
-    measure = "Median survival difference",
-    model = model,
-    method_tau = method_tau,
-    hakn = hakn,
-    adhoc_hakn = adhoc_hakn,
-    prediction = prediction,
-    level = level,
-    analysis_scale = "Median survival difference",
-    natural_scale = "median survival difference",
-    transform = "identity",
-    subclass = "metasurv_median",
-    input_data = dat
   )
 }

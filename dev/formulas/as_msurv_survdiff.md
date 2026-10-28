@@ -1,4 +1,4 @@
-# Fixed-time survival difference constructor: `as_msurv_survdiff()`
+# Fixed-time survival difference constructor: `essurvdiff()`
 
 ## Estimand
 

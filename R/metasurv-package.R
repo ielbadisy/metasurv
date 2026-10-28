@@ -6,6 +6,7 @@
 #' common forms of scientifically invalid pooling before model fitting.
 #'
 #' @keywords internal
+#' @aliases metasurv-package
 "_PACKAGE"
 
 ## usethis namespace: start

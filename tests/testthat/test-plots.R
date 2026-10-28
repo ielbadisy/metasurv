@@ -11,7 +11,7 @@ msurv_with_test_device <- function(code) {
 test_that("forest() delegates to meta::forest() for ratio endpoints", {
   skip_if_not_installed("meta")
 
-  fit <- metasurv_hr(
+  fit <- metahr(
     hr = c(0.72, 0.91, 0.64),
     lower = c(0.55, 0.78, 0.44),
     upper = c(0.94, 1.06, 0.93),
@@ -35,7 +35,7 @@ test_that("forest() delegates to meta::forest() for ratio endpoints", {
 test_that("forest() supports column configuration, pooled-row control, and sorting", {
   skip_if_not_installed("meta")
 
-  fit <- metasurv_rmst_diff(
+  fit <- metarmstdiff(
     estimate = c(1.2, 0.8, 1.0),
     se = c(0.2, 0.3, 0.25),
     tau = c(24, 24, 24),
@@ -68,7 +68,7 @@ test_that("forest() supports column configuration, pooled-row control, and sorti
 test_that("plot() dispatches to the forest plot method", {
   skip_if_not_installed("meta")
 
-  fit <- metasurv_survdiff(
+  fit <- metasurvdiff(
     estimate = c(0.10, 0.08, 0.05),
     se = c(0.04, 0.05, 0.03),
     time = c(12, 12, 12),
@@ -85,7 +85,7 @@ test_that("plot() dispatches to the forest plot method", {
 test_that("forest() can suppress pooled rows and hide right columns", {
   skip_if_not_installed("meta")
 
-  fit <- metasurv_survratio(
+  fit <- metasurvratio(
     ratio = c(1.15, 1.20, 1.08),
     lower = c(1.02, 1.05, 0.96),
     upper = c(1.30, 1.37, 1.22),
@@ -109,7 +109,7 @@ test_that("forest() can suppress pooled rows and hide right columns", {
 })
 
 test_that("funnel() returns structured plotting data", {
-  fit <- metasurv_median(
+  fit <- metarmstdiff(
     estimate = c(2.1, 1.7, 2.4),
     se = c(0.5, 0.4, 0.6),
     study = c("A", "B", "C"),

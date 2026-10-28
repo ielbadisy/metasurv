@@ -7,7 +7,7 @@ test_that("fixed-effect meta-analysis matches hand calculations", {
   expected_q <- sum(w * (yi - expected_estimate)^2)
   expected_i2 <- max((expected_q - 2) / expected_q, 0) * 100
 
-  fit <- msurv_meta(
+  fit <- metasurv(
     yi = yi,
     vi = vi,
     study = c("A", "B", "C"),
@@ -29,7 +29,7 @@ test_that("DL random-effects meta-analysis matches the closed-form tau2", {
   q <- sum(w * (yi - mu_fe)^2)
   expected_tau2 <- max((q - 2) / (sum(w) - sum(w^2) / sum(w)), 0)
 
-  fit <- msurv_meta(
+  fit <- metasurv(
     yi = yi,
     vi = vi,
     study = c("A", "B", "C"),
@@ -46,7 +46,7 @@ test_that("Hartung-Knapp intervals use the expected t-based scaling", {
   yi <- c(0.2, 0.5, -0.1, 0.3)
   vi <- c(0.04, 0.05, 0.03, 0.06)
 
-  fit <- msurv_meta(
+  fit <- metasurv(
     yi = yi,
     vi = vi,
     study = LETTERS[1:4],
@@ -69,7 +69,7 @@ test_that("random-effects prediction intervals use the stored prediction formula
   yi <- c(0.2, 0.5, -0.1, 0.3)
   vi <- c(0.04, 0.05, 0.03, 0.06)
 
-  fit <- msurv_meta(
+  fit <- metasurv(
     yi = yi,
     vi = vi,
     study = LETTERS[1:4],
@@ -93,7 +93,7 @@ test_that("random-effects prediction intervals use the stored prediction formula
 })
 
 test_that("metasurv methods back-transform ratio measures correctly", {
-  fit <- metasurv_hr(
+  fit <- metahr(
     hr = c(0.72, 0.91, 0.64),
     lower = c(0.55, 0.78, 0.44),
     upper = c(0.94, 1.06, 0.93),
@@ -107,7 +107,7 @@ test_that("metasurv methods back-transform ratio measures correctly", {
   random_pi <- confint(fit, model = "random", transf = TRUE, type = "prediction")
   pred <- predict(fit, transf = TRUE)
 
-  expect_s3_class(fit, "metasurv_hr")
+  expect_s3_class(fit, "metahr")
   expect_true(unname(random_coef) > 0)
   expect_true(random_ci[1, "lower"] < random_ci[1, "upper"])
   expect_true(random_pi[1, "lower"] < random_pi[1, "upper"])

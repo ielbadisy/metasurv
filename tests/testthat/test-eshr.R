@@ -1,5 +1,5 @@
 test_that("direct log hazard ratio input is preserved", {
-  observed <- as_msurv_hr(
+  observed <- eshr(
     log_hr = c(log(0.82), log(1.14)),
     se = c(0.10, 0.18),
     study = c("A", "B")
@@ -12,7 +12,7 @@ test_that("direct log hazard ratio input is preserved", {
 })
 
 test_that("confidence intervals are converted to log scale and variance", {
-  observed <- as_msurv_hr(
+  observed <- eshr(
     hr = 0.70,
     lower = 0.50,
     upper = 0.98,
@@ -28,7 +28,7 @@ test_that("confidence intervals are converted to log scale and variance", {
 })
 
 test_that("default study labels are generated", {
-  observed <- as_msurv_hr(
+  observed <- eshr(
     log_hr = c(log(0.9), log(1.1)),
     se = c(0.1, 0.2)
   )
@@ -37,7 +37,7 @@ test_that("default study labels are generated", {
 })
 
 test_that("direct input takes precedence over confidence interval input", {
-  observed <- as_msurv_hr(
+  observed <- eshr(
     hr = 0.70,
     lower = 0.50,
     upper = 0.98,
@@ -51,7 +51,7 @@ test_that("direct input takes precedence over confidence interval input", {
 })
 
 test_that("mixed rows can use direct and confidence interval input together", {
-  observed <- as_msurv_hr(
+  observed <- eshr(
     hr = c(NA, 0.70),
     lower = c(NA, 0.50),
     upper = c(NA, 0.98),
@@ -69,31 +69,31 @@ test_that("mixed rows can use direct and confidence interval input together", {
 
 test_that("invalid rows are rejected clearly", {
   expect_error(
-    as_msurv_hr(log_hr = 0.2),
+    eshr(log_hr = 0.2),
     "lack a complete HR input",
     fixed = TRUE
   )
 
   expect_error(
-    as_msurv_hr(hr = 0.7, lower = 0.5),
+    eshr(hr = 0.7, lower = 0.5),
     "lack a complete HR input",
     fixed = TRUE
   )
 
   expect_error(
-    as_msurv_hr(hr = 0.7, lower = 0.8, upper = 0.9),
+    eshr(hr = 0.7, lower = 0.8, upper = 0.9),
     "lower < hr < upper",
     fixed = TRUE
   )
 
   expect_error(
-    as_msurv_hr(log_hr = 0.2, se = 0),
+    eshr(log_hr = 0.2, se = 0),
     "`se` values positive",
     fixed = TRUE
   )
 
   expect_error(
-    as_msurv_hr(hr = -0.7, lower = 0.5, upper = 0.9),
+    eshr(hr = -0.7, lower = 0.5, upper = 0.9),
     "must be finite, positive",
     fixed = TRUE
   )

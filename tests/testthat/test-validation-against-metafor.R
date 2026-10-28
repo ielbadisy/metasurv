@@ -4,7 +4,7 @@ test_that("fixed and random effects agree with metafor on generic inputs", {
   yi <- c(log(0.72), log(0.91), log(0.64), log(1.05))
   vi <- c(0.04, 0.03, 0.07, 0.05)
 
-  fit_fe <- msurv_meta(
+  fit_fe <- metasurv(
     yi = yi,
     vi = vi,
     study = paste("Study", 1:4),
@@ -17,7 +17,7 @@ test_that("fixed and random effects agree with metafor on generic inputs", {
   expect_equal(fit_fe$fixed$estimate, as.numeric(ref_fe$b), tolerance = 1e-8)
   expect_equal(fit_fe$fixed$se, ref_fe$se, tolerance = 1e-8)
 
-  fit_dl <- msurv_meta(
+  fit_dl <- metasurv(
     yi = yi,
     vi = vi,
     study = paste("Study", 1:4),
@@ -31,7 +31,7 @@ test_that("fixed and random effects agree with metafor on generic inputs", {
   expect_equal(fit_dl$random$estimate, as.numeric(ref_dl$b), tolerance = 1e-8)
   expect_equal(fit_dl$random$tau2, ref_dl$tau2, tolerance = 1e-8)
 
-  fit_reml <- msurv_meta(
+  fit_reml <- metasurv(
     yi = yi,
     vi = vi,
     study = paste("Study", 1:4),
@@ -45,7 +45,7 @@ test_that("fixed and random effects agree with metafor on generic inputs", {
   expect_equal(fit_reml$random$estimate, as.numeric(ref_reml$b), tolerance = 1e-5)
   expect_equal(fit_reml$random$tau2, ref_reml$tau2, tolerance = 1e-5)
 
-  fit_pm <- msurv_meta(
+  fit_pm <- metasurv(
     yi = yi,
     vi = vi,
     study = paste("Study", 1:4),

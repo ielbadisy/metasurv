@@ -1,4 +1,4 @@
-# RMST ratio constructor: `as_msurv_rmst_ratio()`
+# RMST ratio constructor: `esrmstratio()`
 
 ## Estimand
 

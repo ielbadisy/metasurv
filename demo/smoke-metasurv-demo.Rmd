@@ -67,7 +67,7 @@ knitr::kable(smoke, digits = 3, caption = "Smoking-relapse aggregate dataset use
 # Hazard ratio
 
 ```{r fit-hr}
-fit_hr <- metasurv_hr(
+fit_hr <- metahr(
   hr = smoke$hr,
   lower = smoke$hr_lower,
   upper = smoke$hr_upper,
@@ -99,7 +99,7 @@ funnel(fit_hr, model = "random")
 # RMST difference
 
 ```{r fit-rmst-diff}
-fit_rmst_diff <- metasurv_rmst_diff(
+fit_rmst_diff <- metarmstdiff(
   estimate = smoke$rmst_diff,
   se = smoke$rmst_diff_se,
   tau = smoke$tau,
@@ -127,7 +127,7 @@ forest(
 # RMST ratio
 
 ```{r fit-rmst-ratio}
-fit_rmst_ratio <- metasurv_rmst_ratio(
+fit_rmst_ratio <- metarmstratio(
   ratio = smoke$rmst_ratio,
   lower = smoke$rmst_ratio_lower,
   upper = smoke$rmst_ratio_upper,
@@ -156,7 +156,7 @@ forest(
 # Fixed-time survival difference
 
 ```{r fit-survdiff}
-fit_survdiff <- metasurv_survdiff(
+fit_survdiff <- metasurvdiff(
   estimate = smoke$surv_diff,
   lower = smoke$surv_diff_lower,
   upper = smoke$surv_diff_upper,
@@ -185,7 +185,7 @@ forest(
 # Fixed-time survival ratio
 
 ```{r fit-survratio}
-fit_survratio <- metasurv_survratio(
+fit_survratio <- metasurvratio(
   ratio = smoke$surv_ratio,
   lower = smoke$surv_ratio_lower,
   upper = smoke$surv_ratio_upper,

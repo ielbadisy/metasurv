@@ -1,3 +1,11 @@
+# metasurv (development version)
+
+- Exported functions renamed to glued lowercase: `msurv_meta()` -> `metasurv()`;
+  `as_msurv_*()` -> `eshr()`, `esrmstdiff()`, `esrmstratio()`, `essurvdiff()`,
+  `essurvratio()`; `metasurv_*()` -> `metahr()`, `metarmstdiff()`,
+  `metarmstratio()`, `metasurvdiff()`, `metasurvratio()`, `metasurvsens()`.
+- Removed the deprecated median-survival functions.
+
 # metasurv 0.1.0
 
 - Added an estimand contract covering outcome, population, treatment direction,
@@ -13,7 +21,7 @@
   leave-one-out `influence()` diagnostics.
 - Suppressed prediction intervals by default below five studies and added an
   explicit override for sensitivity analyses.
-- Added `metasurv_sensitivity()` to compare conventional, Hartung-Knapp, and
+- Added `metasurvsens()` to compare conventional, Hartung-Knapp, and
   modified Hartung-Knapp inference and warn when conclusions disagree.
 - Fixed `confint()` so its `level` argument recalculates confidence and
   prediction intervals.

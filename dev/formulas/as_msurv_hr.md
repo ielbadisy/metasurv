@@ -1,4 +1,4 @@
-# Hazard-ratio constructor: `as_msurv_hr()`
+# Hazard-ratio constructor: `eshr()`
 
 ## Purpose
 

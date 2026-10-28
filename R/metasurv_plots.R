@@ -8,15 +8,15 @@ msurv_pretty_num <- function(x, digits = 2) {
 msurv_measure_to_meta_sm <- function(x) {
   cls <- class(x)
 
-  if ("metasurv_hr" %in% cls) {
+  if ("metahr" %in% cls) {
     return("HR")
   }
 
-  if ("metasurv_rmst_ratio" %in% cls || "metasurv_survratio" %in% cls) {
+  if ("metarmstratio" %in% cls || "metasurvratio" %in% cls) {
     return("ROM")
   }
 
-  if ("metasurv_survdiff" %in% cls) {
+  if ("metasurvdiff" %in% cls) {
     return("RD")
   }
 

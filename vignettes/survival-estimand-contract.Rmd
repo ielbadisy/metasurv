@@ -27,7 +27,7 @@ inverse-variance model.
 ```{r}
 library(metasurv)
 
-dat <- as_msurv_hr(
+dat <- eshr(
   hr = c(0.78, 0.85), lower = c(0.61, 0.68), upper = c(0.99, 1.06),
   study = c("Trial A", "Trial B"),
   outcome = "overall survival",
@@ -65,7 +65,7 @@ override is intended only for sensitivity analysis.
 `summary()` reports Q, I-squared, H-squared, tau-squared, and approximate
 Q-profile intervals for tau-squared and I-squared. `influence()` provides
 leave-one-out changes in the pooled estimate and tau-squared.
-`metasurv_sensitivity()` reports conventional Wald, unmodified Hartung-Knapp,
+`metasurvsens()` reports conventional Wald, unmodified Hartung-Knapp,
 and modified Hartung-Knapp intervals using the same heterogeneity estimate. If
 their significance conclusions differ, the fit stores an instability warning.
 

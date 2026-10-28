@@ -1,4 +1,4 @@
-# Fixed-time survival ratio constructor: `as_msurv_survratio()`
+# Fixed-time survival ratio constructor: `essurvratio()`
 
 ## Estimand
 

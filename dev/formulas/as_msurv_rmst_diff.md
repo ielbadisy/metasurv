@@ -1,4 +1,4 @@
-# RMST difference constructor: `as_msurv_rmst_diff()`
+# RMST difference constructor: `esrmstdiff()`
 
 ## Estimand
 

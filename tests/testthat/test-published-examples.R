@@ -3,7 +3,7 @@ test_that("Pignon O-E/V example reproduces metafor", {
   skip_if_not_installed("metafor")
   data("dat.pignon2000", package = "metadat")
   dat <- dat.pignon2000
-  fit <- metasurv_hr(
+  fit <- metahr(
     oe = dat$OmE, v = dat$V, study = dat$trial,
     outcome = "OS", population = "nonmetastatic HNSCC",
     adjusted = FALSE, model = "fixed"
@@ -19,7 +19,7 @@ test_that("Riley OS and DFS examples reproduce separate metafor models", {
   data("dat.riley2003", package = "metadat")
   for (endpoint in c("OS", "DFS")) {
     dat <- dat.riley2003[dat.riley2003$outcome == endpoint, ]
-    fit <- metasurv_hr(
+    fit <- metahr(
       log_hr = dat$yi, se = dat$sei,
       study = paste(endpoint, dat$study), outcome = endpoint,
       population = "neuroblastoma", adjusted = FALSE,

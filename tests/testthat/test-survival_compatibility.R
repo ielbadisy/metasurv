@@ -1,6 +1,6 @@
 test_that("RMST wrappers protect against incompatible truncation times", {
   expect_error(
-    metasurv_rmst_diff(
+    metarmstdiff(
       estimate = c(1.2, 0.8),
       se = c(0.2, 0.3),
       tau = c(24, 36),
@@ -11,7 +11,7 @@ test_that("RMST wrappers protect against incompatible truncation times", {
   )
 
   expect_warning(
-    metasurv_rmst_ratio(
+    metarmstratio(
       ratio = c(1.10, 1.05),
       lower = c(1.01, 0.98),
       upper = c(1.20, 1.12),
@@ -24,7 +24,7 @@ test_that("RMST wrappers protect against incompatible truncation times", {
   )
 
   expect_warning(
-    metasurv_rmst_diff(
+    metarmstdiff(
       estimate = c(1.2, 0.8),
       se = c(0.2, 0.3),
       tau = c(NA, NA),
@@ -37,7 +37,7 @@ test_that("RMST wrappers protect against incompatible truncation times", {
 
 test_that("fixed-time wrappers protect against incompatible time points", {
   expect_error(
-    metasurv_survdiff(
+    metasurvdiff(
       estimate = c(0.10, 0.08),
       se = c(0.04, 0.05),
       time = c(12, 24),
@@ -48,7 +48,7 @@ test_that("fixed-time wrappers protect against incompatible time points", {
   )
 
   expect_warning(
-    metasurv_survratio(
+    metasurvratio(
       ratio = c(1.15, 1.20),
       lower = c(1.02, 1.05),
       upper = c(1.30, 1.37),
@@ -61,14 +61,3 @@ test_that("fixed-time wrappers protect against incompatible time points", {
   )
 })
 
-test_that("median survival meta-analysis fits as a raw-scale endpoint", {
-  fit <- metasurv_median(
-    estimate = c(2.1, 1.7, 2.4),
-    se = c(0.5, 0.4, 0.6),
-    study = c("A", "B", "C"),
-    model = "both"
-  )
-
-  expect_s3_class(fit, "metasurv_median")
-  expect_equal(fit$natural_scale, "median survival difference")
-})

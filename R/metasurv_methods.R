@@ -233,7 +233,7 @@ influence.metasurv <- function(model, ...) {
   full <- model[[selected]]$estimate
   rows <- lapply(seq_len(model$k), function(i) {
     keep <- seq_len(model$k) != i
-    fit <- suppressWarnings(msurv_meta(
+    fit <- suppressWarnings(metasurv(
       yi = model$yi[keep], vi = model$vi[keep], study = model$study[keep],
       measure = model$measure, model = selected, method_tau = model$method_tau,
       hakn = model$hakn, adhoc_hakn = model$adhoc_hakn, level = model$level,
@@ -269,7 +269,7 @@ influence.metasurv <- function(model, ...) {
 #'   `significant` column. Attribute `conclusion_agreement` indicates whether
 #'   all three methods agree about exclusion of the null value.
 #' @export
-metasurv_sensitivity <- function(object, level = object$level, transf = TRUE) {
+metasurvsens <- function(object, level = object$level, transf = TRUE) {
   msurv_assert_probability(level, "level")
   if (is.null(object$random) || object$k < 2L) {
     stop("Sensitivity intervals require a random-effects fit with at least two studies.",
@@ -302,7 +302,7 @@ metasurv_sensitivity <- function(object, level = object$level, transf = TRUE) {
     stringsAsFactors = FALSE
   )
   attr(out, "conclusion_agreement") <- length(unique(significant)) == 1L
-  class(out) <- c("metasurv_sensitivity", "data.frame")
+  class(out) <- c("metasurvsens", "data.frame")
   out
 }
 

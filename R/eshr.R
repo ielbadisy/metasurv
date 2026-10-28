@@ -26,7 +26,7 @@
 #' @return A standardized data frame including `yi`, `sei`, `vi`, extraction
 #'   method, and estimand metadata.
 #' @export
-as_msurv_hr <- function(hr = NULL,
+eshr <- function(hr = NULL,
                         lower = NULL,
                         upper = NULL,
                         se = NULL,

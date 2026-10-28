@@ -12,7 +12,7 @@ incompatible or dependent effects.
 - RMST differences and ratios at a common truncation time
 - Fixed-time survival differences and ratios at a common time point
 
-Median-survival pooling is deprecated in V1. Use the dedicated `metamedian`
+Median-survival pooling is not supported. Use the dedicated `metamedian`
 package because inference from median confidence intervals depends on how those
 intervals were constructed and on effective sample size.
 
@@ -37,13 +37,13 @@ retained as a visible warning in the fitted object.
 library(metasurv)
 
 # Reported HR and CI
-reported <- as_msurv_hr(
+reported <- eshr(
   hr = 0.76, lower = 0.61, upper = 0.95,
   outcome = "overall survival"
 )
 
 # Log-rank observed-minus-expected and variance
-logrank <- as_msurv_hr(
+logrank <- eshr(
   oe = -5, v = 25,
   outcome = "overall survival"
 )
@@ -56,7 +56,7 @@ also supported.
 ## Fitting
 
 ```r
-fit <- metasurv_hr(
+fit <- metahr(
   hr = c(0.72, 0.91, 0.64, 1.05, 0.83),
   lower = c(0.55, 0.78, 0.44, 0.85, 0.68),
   upper = c(0.94, 1.06, 0.93, 1.30, 1.01),
@@ -72,7 +72,7 @@ summary(fit)
 confint(fit, level = 0.90, transf = TRUE)
 predict(fit, transf = TRUE)
 influence(fit)
-metasurv_sensitivity(fit)
+metasurvsens(fit)
 ```
 
 The default is REML random effects with a modified Hartung-Knapp interval.
@@ -84,7 +84,7 @@ sensitivity override.
 
 With fewer than five studies, the package warns that heterogeneity is highly
 uncertain, modified Hartung-Knapp inference may be strongly conservative, and
-non-significance is not evidence of no effect. `metasurv_sensitivity()` compares
+non-significance is not evidence of no effect. `metasurvsens()` compares
 conventional Wald, Hartung-Knapp, and modified Hartung-Knapp intervals. If their
 conclusions differ, inference should be described as unstable rather than
 selecting the preferred result.
@@ -92,7 +92,7 @@ selecting the preferred result.
 ## Arm-level RMST input
 
 ```r
-fit_rmst <- metasurv_rmst_diff(
+fit_rmst <- metarmstdiff(
   experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
   comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
   experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),

@@ -17,7 +17,7 @@ ratio scales. Compatibility of truncation times is checked explicitly.
 ```{r}
 library(metasurv)
 
-fit_diff <- metasurv_rmst_diff(
+fit_diff <- metarmstdiff(
   estimate = c(1.2, 0.8, 1.0, 1.4, 1.1),
   se = c(0.2, 0.3, 0.25, 0.22, 0.24),
   tau = rep(24, 5),
@@ -42,7 +42,7 @@ forest(
 ```
 
 ```{r}
-fit_ratio <- metasurv_rmst_ratio(
+fit_ratio <- metarmstratio(
   ratio = c(1.12, 1.08, 1.15, 1.05, 1.10),
   lower = c(1.01, 0.98, 1.03, 0.95, 0.99),
   upper = c(1.24, 1.19, 1.28, 1.16, 1.22),

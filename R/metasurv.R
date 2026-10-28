@@ -322,7 +322,7 @@ msurv_transform_result <- function(result, transform) {
 #'
 #' @return A fitted `metasurv` object.
 #' @export
-msurv_meta <- function(yi,
+metasurv <- function(yi,
                        sei = NULL,
                        vi = NULL,
                        study = NULL,
@@ -407,7 +407,7 @@ msurv_meta <- function(yi,
         instability <- paste0(
           "Conclusions differ across conventional, Hartung-Knapp, and modified ",
           "Hartung-Knapp inference. Treat the random-effects conclusion as unstable ",
-          "and inspect `metasurv_sensitivity()`."
+          "and inspect `metasurvsens()`."
         )
         warning(instability, call. = FALSE)
         warnings <- unique(c(warnings, instability))

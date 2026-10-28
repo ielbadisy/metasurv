@@ -23,7 +23,7 @@ msurv_hr_example
 ```
 
 ```{r}
-as_msurv_hr(
+eshr(
   hr = msurv_hr_example$hr,
   lower = msurv_hr_example$lower,
   upper = msurv_hr_example$upper,

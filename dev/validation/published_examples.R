@@ -8,7 +8,7 @@ for (file in list.files("R", pattern = "[.]R$", full.names = TRUE)) source(file)
 # Pignon et al. (2000): O-E/V meta-analysis of 65 head-and-neck cancer trials.
 data("dat.pignon2000", package = "metadat")
 pignon <- dat.pignon2000
-fit_pignon <- metasurv_hr(
+fit_pignon <- metahr(
   oe = pignon$OmE, v = pignon$V, study = pignon$trial,
   outcome = "overall survival", experimental = "locoregional plus chemotherapy",
   comparator = "locoregional treatment", population = "nonmetastatic HNSCC",
@@ -25,7 +25,7 @@ data("dat.riley2003", package = "metadat")
 riley <- dat.riley2003
 fit_riley <- lapply(c("OS", "DFS"), function(endpoint) {
   dat <- riley[riley$outcome == endpoint, ]
-  fit <- suppressWarnings(metasurv_hr(
+  fit <- suppressWarnings(metahr(
     log_hr = dat$yi, se = dat$sei, study = paste(endpoint, dat$study),
     outcome = endpoint, experimental = "amplified MYC-N",
     comparator = "normal/low MYC-N", population = "neuroblastoma",
