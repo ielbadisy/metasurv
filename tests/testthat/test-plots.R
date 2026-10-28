@@ -1,13 +1,3 @@
-msurv_with_test_device <- function(code) {
-  file <- tempfile(fileext = ".pdf")
-  grDevices::pdf(file = file, width = 8, height = 6)
-  on.exit({
-    grDevices::dev.off()
-    unlink(file)
-  }, add = TRUE)
-  force(code)
-}
-
 test_that("forest() draws ratio endpoints from the fitted values", {
   fit <- metahr(
     hr = c(0.72, 0.91, 0.64),
