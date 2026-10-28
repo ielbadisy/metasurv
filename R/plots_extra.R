@@ -94,7 +94,7 @@ msurv_funnel <- function(x, model = NULL, filled = NULL, contours = NULL, pseudo
 
 # Axis ticks for a forest region on the analysis scale. For ratio measures,
 # round natural-scale values, thinned so that labels do not overlap.
-msurv_axis_ticks <- function(xa, log_axis) {
+msurv_axis_ticks <- function(xa, log_axis, min_gap = diff(xa) / 9) {
   if (!log_axis) {
     at <- pretty(xa, n = 5)
     at <- at[at >= xa[1] & at <= xa[2]]
@@ -106,7 +106,6 @@ msurv_axis_ticks <- function(xa, log_axis) {
     ticks <- signif(exp(pretty(xa, n = 4)), 2)
     ticks <- ticks[log(ticks) >= xa[1] & log(ticks) <= xa[2]]
   }
-  min_gap <- diff(xa) / 9
   keep <- 1 %in% ticks
   out <- if (keep) 1 else ticks[1]
   for (t in setdiff(ticks, out)) {
@@ -114,6 +113,13 @@ msurv_axis_ticks <- function(xa, log_axis) {
   }
   out <- sort(out)
   list(at = log(out), labels = out)
+}
+
+# Smallest tick spacing (axis units) that keeps labels apart on a forest panel
+# of width `width` in a [0, 1] plot window.
+msurv_tick_gap <- function(xa, width, cex) {
+  lab <- 1.5 * graphics::strwidth("0.75", cex = cex)
+  max(diff(xa) / 9, lab * diff(xa) / width)
 }
 
 # Generic row-based forest drawer used by the leave-one-out, cumulative, and
@@ -168,7 +174,7 @@ msurv_rowforest <- function(rows, right, right_labs, left_lab, log_axis, xlab,
         cex = cex * rows$size[i])
     }
   }
-  tk <- msurv_axis_ticks(xa, log_axis)
+  tk <- msurv_axis_ticks(xa, log_axis, msurv_tick_gap(xa, f1 - f0, cex * 0.9))
   at <- tk$at
   ticks <- tk$labels
   graphics::segments(f0, 0.2, f1, 0.2)
