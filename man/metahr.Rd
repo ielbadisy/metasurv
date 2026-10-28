@@ -34,6 +34,7 @@ metahr(
   adhoc_hakn = TRUE,
   prediction = c("auto", "always", "never"),
   level = 0.95,
+  ci_level = 0.95,
   allow_incompatible = FALSE,
   allow_dependent = FALSE
 )
@@ -43,18 +44,27 @@ metahr(
 
 \item{se, log_hr}{Reported log-HR standard error and log-HR.}
 
-\item{oe, v}{Log-rank observed-minus-expected statistic and its variance.}
+\item{oe, v}{Log-rank observed-minus-expected statistic and its variance.
+The Peto one-step estimate \code{oe / v} is close to the Cox estimate when the
+hazard ratio is moderate and allocation is balanced, but is biased towards
+larger effects when the hazard ratio is far from 1 or allocation is
+unbalanced (Greenland and Salvan, 1990); prefer a reported HR and CI when
+one is available.}
 
 \item{logrank_z}{Signed standard-normal log-rank statistic.}
 
-\item{p_value}{Two-sided log-rank p-value.}
+\item{p_value}{Two-sided log-rank p-value. A value reported as a bound (for
+example \code{p < 0.001}) gives a conservative, too small, absolute z.}
 
 \item{events}{Total events used with \code{p_value} to approximate \code{v}.}
 
 \item{allocation_ratio}{Experimental-to-comparator allocation ratio.}
 
-\item{logrank_sign}{Direction of the signed statistic for the p-value route;
-use \code{-1} when the experimental arm has fewer events and \code{1} otherwise.}
+\item{logrank_sign}{Direction of the effect for the p-value route: the sign
+of the log hazard ratio, i.e. of O - E in the experimental arm. Use \code{-1}
+when the experimental arm had fewer events than expected (HR below 1) and
+\code{1} otherwise. Raw event counts are not a valid guide under unequal
+allocation.}
 
 \item{direction}{Scale on which the supplied effect is expressed. Effects
 supplied as comparator versus experimental are inverted to the canonical
@@ -78,10 +88,18 @@ random-effects result.}
 smaller than the conventional random-effects standard error.}
 
 \item{prediction}{Prediction-interval policy: \code{"auto"} computes an interval
-with at least five studies, \code{"always"} overrides that safeguard, and
-\code{"never"} suppresses it.}
+with at least five studies, \code{"always"} overrides that safeguard (at least
+three studies are still needed), and \code{"never"} suppresses it. The interval
+is \verb{mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)} with the conventional
+random-effects SE (Higgins, Thompson and Spiegelhalter 2009), whether or
+not \code{hakn} is used for the confidence interval of the mean.}
 
-\item{level}{Confidence level associated with \code{lower} and \code{upper}.}
+\item{level}{Confidence level for the pooled intervals.}
+
+\item{ci_level}{Confidence level of the published study-level
+intervals in \code{lower} and \code{upper} (usually 0.95). It is kept separate
+from \code{level} so that a 90\% pooled interval does not change how the
+published 95\% intervals are converted to standard errors.}
 
 \item{allow_incompatible}{Allow known incompatible estimand metadata with a
 warning. This does not make the effects scientifically comparable.}
