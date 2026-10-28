@@ -58,10 +58,16 @@ Define Cochran's `Q` using fixed-effect weights:
 
 `Q = sum(w_i (y_i - theta_hat_FE)^2)`.
 
-With `df = k - 1`, report
+With `df = k - 1` and the typical within-study variance
+`s^2 = df / (sum(w_i) - sum(w_i^2) / sum(w_i))` (Higgins and Thompson 2002),
+report
 
-- `I^2 = max((Q - df) / Q, 0) * 100`
-- `H^2 = max(Q / df, 1)`
+- `I^2 = 100 tau^2 / (tau^2 + s^2)`
+- `H^2 = 1 + tau^2 / s^2`
+
+using the model's `tau^2` (DL for a fixed-effect fit). With DL this equals
+`max((Q - df) / Q, 0)`. The Q-profile interval for `tau^2` (Viechtbauer 2007)
+is mapped to I^2 with the same formula.
 
 ## tau^2 estimators
 
@@ -72,7 +78,10 @@ Implemented:
 - REML via direct optimization of the restricted log-likelihood
 
 The Paule-Mandel estimator solves `Q(tau^2) = k - 1` under random-effects
-weights. The REML estimator minimizes the restricted negative log-likelihood.
+weights. The REML estimator minimizes the restricted negative log-likelihood
+and returns exactly 0 when the boundary is the minimum. PM, REML and the
+Q-profile interval are solved on data divided by the mean within-study
+variance, so tolerances are relative; `tau^2` is then scaled back.
 
 ## Confidence intervals
 
@@ -87,20 +96,14 @@ with the conventional random-effects standard error when the former is smaller.
 
 ## Prediction intervals
 
-For random-effects models with at least two studies, report a prediction
-interval for the study-specific true effect:
+For random-effects models with at least three studies, the prediction
+interval for the true effect in a new study is (Higgins, Thompson and
+Spiegelhalter 2009)
 
-`mu_hat_RE +- c_alpha sqrt(tau^2 + Var(mu_hat_RE))`
+`mu_hat_RE +- t_(k-2, 1-alpha/2) sqrt(tau^2 + 1 / sum(w_i*))`
 
-where `Var(mu_hat_RE)` is represented by the fitted random-effects variance.
-
-Implemented critical values:
-
-- if `hakn = TRUE` and `k > 2`, use a Higgins-Thompson-Spiegelhalter style
-  `t_(k-2, 1-alpha/2)` critical value
-- if `hakn = TRUE` and `k = 2`, use `t_(k-1, 1-alpha/2)` because `k-2` would be
-  degenerate
-- otherwise use the standard normal critical value
+with the conventional variance `1 / sum(w_i*)` of the pooled mean, whatever
+interval (Wald or Hartung-Knapp) is used for the mean itself.
 
 Prediction intervals are generated automatically only when `k >= 5`. Smaller
 meta-analyses require an explicit override because the heterogeneity estimate
@@ -120,4 +123,4 @@ and the resulting interval are particularly unstable.
 - `tau^2` is truncated below at zero.
 - Heterogeneity summaries are undefined for `k = 1`.
 - Prediction intervals are only reported for random-effects fits with at least
-  two studies.
+  three studies.
