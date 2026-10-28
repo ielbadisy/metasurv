@@ -8,9 +8,7 @@ msurv_with_test_device <- function(code) {
   force(code)
 }
 
-test_that("forest() delegates to meta::forest() for ratio endpoints", {
-  skip_if_not_installed("meta")
-
+test_that("forest() draws ratio endpoints from the fitted values", {
   fit <- metahr(
     hr = c(0.72, 0.91, 0.64),
     lower = c(0.55, 0.78, 0.44),
@@ -22,19 +20,16 @@ test_that("forest() delegates to meta::forest() for ratio endpoints", {
 
   out <- msurv_with_test_device(forest(fit, prediction = TRUE))
 
-  expect_identical(out$source, "meta::forest")
-  expect_true(inherits(out$meta_object, "meta"))
+  expect_identical(out$source, "metasurv")
+  expect_true(out$log_axis)
   expect_identical(out$leftcols, "studlab")
   expect_identical(out$rightcols, c("effect.ci", "w.random"))
-  expect_identical(out$meta_object$prediction, TRUE)
-  expect_equal(out$meta_object$TE.random, fit$random$estimate)
-  expect_equal(out$meta_object$lower.predict, fit$random$prediction$interval[1])
-  expect_equal(out$meta_object$upper.predict, fit$random$prediction$interval[2])
+  expect_equal(out$pooled$random, c(fit$random$estimate, fit$random$ci))
+  expect_equal(out$pooled$prediction[2:3], fit$random$prediction$interval)
+  expect_equal(out$rows$lower, fit$yi - qnorm(0.975) * fit$sei)
 })
 
 test_that("forest() supports column configuration, pooled-row control, and sorting", {
-  skip_if_not_installed("meta")
-
   fit <- metarmstdiff(
     estimate = c(1.2, 0.8, 1.0),
     se = c(0.2, 0.3, 0.25),
@@ -57,17 +52,15 @@ test_that("forest() supports column configuration, pooled-row control, and sorti
     )
   )
 
-  expect_identical(out$source, "meta::forest")
+  expect_identical(out$source, "metasurv")
   expect_identical(out$leftcols, c("studlab", "tau"))
   expect_identical(out$rightcols, c("effect", "ci", "w.fixed"))
-  expect_equal(out$meta_object$TE.common, fit$fixed$estimate)
-  expect_equal(out$meta_object$lower.common, fit$fixed$ci[1])
-  expect_equal(out$meta_object$upper.common, fit$fixed$ci[2])
+  expect_identical(out$rows$study, c("B", "C", "A"))
+  expect_equal(out$pooled$fixed, c(fit$fixed$estimate, fit$fixed$ci))
+  expect_null(out$pooled$random)
 })
 
 test_that("plot() dispatches to the forest plot method", {
-  skip_if_not_installed("meta")
-
   fit <- metasurvdiff(
     estimate = c(0.10, 0.08, 0.05),
     se = c(0.04, 0.05, 0.03),
@@ -78,13 +71,11 @@ test_that("plot() dispatches to the forest plot method", {
 
   out <- msurv_with_test_device(plot(fit))
 
-  expect_identical(out$source, "meta::forest")
-  expect_true(inherits(out$meta_object, "meta"))
+  expect_identical(out$source, "metasurv")
+  expect_false(out$log_axis)
 })
 
 test_that("forest() can suppress pooled rows and hide right columns", {
-  skip_if_not_installed("meta")
-
   fit <- metasurvratio(
     ratio = c(1.15, 1.20, 1.08),
     lower = c(1.02, 1.05, 0.96),
@@ -103,9 +94,10 @@ test_that("forest() can suppress pooled rows and hide right columns", {
     )
   )
 
-  expect_identical(out$source, "meta::forest")
+  expect_identical(out$source, "metasurv")
   expect_identical(out$rightcols, character())
-  expect_equal(out$meta_object$TE.random, fit$random$estimate)
+  expect_length(out$pooled, 0)
+  expect_false(out$log_axis)
 })
 
 test_that("funnel() returns structured plotting data", {
