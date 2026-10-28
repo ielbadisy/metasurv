@@ -43,6 +43,11 @@ from earlier intervals, or tuned to match \code{totevents} when supplied.
 Because \code{totevents} only acts on the last interval, the reconstructed
 total can still differ slightly from it when earlier intervals split their
 losses between events and censoring differently from the truth.
+
+Two departures from the published code are deliberate: when the last
+interval holds a single digitised point no censoring is placed in it (the
+original indexing wrote over the previous point), and censoring counts
+carried forward are the clipped, non-negative ones.
 }
 \examples{
 km <- data.frame(
