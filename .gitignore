@@ -6,3 +6,8 @@ doc
 Meta
 /doc/
 /Meta/
+dev/final_audit.md
+dev/notes/
+tests/testthat/_problems/
+tests/testthat/testthat-problems.rds
+dev/validation/validation.html
