@@ -314,7 +314,7 @@ forest.metasurv <- function(x,
 
   # Axis.
   y_axis <- y_bottom - 0.9
-  tk <- msurv_axis_ticks(xlim_a, log_axis)
+  tk <- msurv_axis_ticks(xlim_a, log_axis, msurv_tick_gap(xlim_a, f1 - f0, cex * 0.9))
   at <- tk$at
   ticks <- tk$labels
   graphics::segments(f0, y_axis, f1, y_axis)
