@@ -50,7 +50,8 @@ probabilities used to construct the contrast.}
 
 \item{study}{Optional study labels.}
 
-\item{level}{Confidence level associated with \code{lower} and \code{upper}.}
+\item{level}{Confidence level associated with \code{lower} and \code{upper}; a single
+value or one value per row.}
 
 \item{direction}{Orientation of the supplied contrast.}
 
