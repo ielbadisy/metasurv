@@ -80,7 +80,8 @@ test_that("random-effects prediction intervals use the stored prediction formula
     prediction = "always"
   )
 
-  expected_se <- sqrt(fit$random$tau2 + fit$random$se^2)
+  w_re <- 1 / (fit$vi + fit$random$tau2)
+  expected_se <- sqrt(fit$random$tau2 + 1 / sum(w_re))
   expected_crit <- qt(0.975, df = 2)
   expected_interval <- c(
     fit$random$estimate - expected_crit * expected_se,
@@ -89,7 +90,7 @@ test_that("random-effects prediction intervals use the stored prediction formula
 
   expect_equal(fit$random$prediction$se, expected_se)
   expect_equal(fit$random$prediction$interval, expected_interval)
-  expect_identical(fit$random$prediction$method, "HTS t")
+  expect_identical(fit$random$prediction$method, "Higgins-Thompson-Spiegelhalter t (k - 2 df)")
 })
 
 test_that("metasurv methods back-transform ratio measures correctly", {
