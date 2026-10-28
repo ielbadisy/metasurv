@@ -112,37 +112,7 @@ msurv_tau2_pm <- function(yi, vi) {
 }
 
 msurv_tau2_reml <- function(yi, vi) {
-  k <- length(yi)
-
-  if (k <= 1L) {
-    return(0)
-  }
-
-  objective <- function(tau2) {
-    weights <- 1 / (vi + tau2)
-    mu <- sum(weights * yi) / sum(weights)
-    0.5 * (
-      sum(log(vi + tau2)) +
-        log(sum(weights)) +
-        sum((yi - mu)^2 / (vi + tau2))
-    )
-  }
-
-  upper <- max(1, msurv_tau2_dl(yi, vi), stats::var(yi))
-  upper <- if (is.finite(upper) && upper > 0) upper else 1
-
-  repeat {
-    fit <- stats::optimize(objective, interval = c(0, upper), tol = 1e-10)
-
-    if (fit$minimum < 0.99 * upper || upper >= 1e7) {
-      # optimize() never returns the boundary itself; keep 0 when it is the
-      # (boundary) maximiser of the restricted likelihood.
-      if (objective(0) <= fit$objective) return(0)
-      return(max(fit$minimum, 0))
-    }
-
-    upper <- upper * 2
-  }
+  msurv_tau2_reml_x(yi, vi, matrix(1, length(yi), 1))
 }
 
 # The iterative estimators work on data rescaled by the mean within-study
