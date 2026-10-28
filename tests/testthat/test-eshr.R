@@ -82,7 +82,7 @@ test_that("invalid rows are rejected clearly", {
 
   expect_error(
     eshr(hr = 0.7, lower = 0.8, upper = 0.9),
-    "lower < hr < upper",
+    "lower <= hr <= upper",
     fixed = TRUE
   )
 
