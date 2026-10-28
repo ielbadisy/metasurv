@@ -5,6 +5,16 @@
   `essurvratio()`; `metasurv_*()` -> `metahr()`, `metarmstdiff()`,
   `metarmstratio()`, `metasurvdiff()`, `metasurvratio()`, `metasurvsens()`.
 - Removed the deprecated median-survival functions.
+- New `reconstructkm()`: Guyot et al. (2012) reconstruction of individual
+  data from digitised Kaplan-Meier curves and risk tables, with cleaning of
+  noisy digitised points.
+- New `ipdcontrast()`: study-level HR, RMST difference and fixed-time survival
+  difference from individual or reconstructed data, ready for `metahr()`,
+  `metarmstdiff()` and `metasurvdiff()`. RMST and Greenwood SEs match
+  `survRM2` and `survival::survfit()` exactly.
+- New `commontau()`: largest truncation time estimable in every arm of every
+  study.
+- `survival` moved to Imports.
 
 # metasurv 0.1.0
 
