@@ -18,6 +18,11 @@
 #' total can still differ slightly from it when earlier intervals split their
 #' losses between events and censoring differently from the truth.
 #'
+#' Two departures from the published code are deliberate: when the last
+#' interval holds a single digitised point no censoring is placed in it (the
+#' original indexing wrote over the previous point), and censoring counts
+#' carried forward are the clipped, non-negative ones.
+#'
 #' @param time Digitised times, in the curve's time unit.
 #' @param surv Digitised survival probabilities on the 0 to 1 scale.
 #' @param trisk Times at which numbers at risk are reported. The first must be
@@ -62,6 +67,9 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
   if (is.unsorted(trisk, strictly = TRUE) || is.unsorted(rev(nrisk))) {
     stop("`trisk` must increase and `nrisk` must not increase.", call. = FALSE)
   }
+  if (length(maxiter) != 1L || !is.finite(maxiter) || maxiter < 1) {
+    stop("`maxiter` must be a single number of at least 1.", call. = FALSE)
+  }
   if (!is.null(totevents) &&
       (length(totevents) != 1L || !is.finite(totevents) || totevents < 0)) {
     stop("`totevents` must be a single non-negative number.", call. = FALSE)
@@ -75,6 +83,13 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
 
   # Risk-table times after the last digitised point carry no curve data.
   inside <- trisk <= max(t_s)
+  if (any(!inside & nrisk > 0)) {
+    warning(sprintf(paste0(
+      "Risk-table times %s lie after the last digitised point and were dropped; ",
+      "patients still at risk there are censored at the last point. Digitise ",
+      "the curve out to the last risk-table time to keep that follow-up."),
+      paste(trisk[!inside & nrisk > 0], collapse = ", ")), call. = FALSE)
+  }
   trisk <- trisk[inside]
   nrisk <- nrisk[inside]
   n_int <- length(trisk)
@@ -173,6 +188,17 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
         cen[lower[i]:upper[i]] <- spread_censoring(n_censor[i],
           t_s[lower[i]], t_s[lower[i + 1L]], lower[i], upper[i])
         last <- run_interval(i, last_i[i], i == 1L)
+        gap <- n_hat[lower[i + 1L]] - nrisk[i + 1L]
+        if (gap > 0) {
+          # Patients the interval could not account for are censored at its
+          # end, so the output stays consistent with the published risk set.
+          cen[upper[i]] <- cen[upper[i]] + gap
+          n_hat[lower[i + 1L]] <- nrisk[i + 1L]
+          warning(sprintf(paste0(
+            "Interval starting at time %s did not converge; %d patients were ",
+            "censored at its end to match the next number at risk."),
+            format(trisk[i]), as.integer(gap)), call. = FALSE)
+        }
       }
       if (n_hat[lower[i + 1L]] < nrisk[i + 1L]) {
         nrisk[i + 1L] <- n_hat[lower[i + 1L]]
@@ -183,8 +209,11 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
 
   # Last interval: no published number at risk at its end.
   li <- n_int
-  fit_last <- function(nc) {
-    nc <- min(max(round(nc), 0), nrisk[li])
+  # The initial guess is capped at the number at risk (Guyot step 6); the
+  # total-events adjustment is not (step 8), and run_interval() removes any
+  # censorings in excess of the patients still at risk.
+  fit_last <- function(nc, cap = nrisk[li]) {
+    nc <- min(max(round(nc), 0), cap)
     cen[lower[li]:upper[li]] <<- 0
     if (nc > 0 && upper[li] > lower[li]) {
       cen[lower[li]:(upper[li] - 1L)] <<- spread_censoring(nc,
@@ -205,7 +234,10 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
   if (!is.null(totevents)) {
     sum_before <- if (n_int > 1L) sum(d[seq_len(upper[n_int - 1L])]) else 0
     if (n_int > 1L && sum_before >= totevents) {
-      n_censor[li] <- fit_last(nrisk[li])
+      # Guyot: no events or censorings inside the last interval; everyone
+      # left is censored at the last digitised time.
+      n_censor[li] <- 0
+      cen[lower[li]:upper[li]] <- 0
       d[lower[li]:upper[li]] <- 0
     } else {
       seen <- numeric(0)
@@ -217,8 +249,15 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
           break
         }
         seen <- c(seen, n_censor[li])
-        n_censor[li] <- fit_last(n_censor[li] + gap)
+        n_censor[li] <- fit_last(n_censor[li] + gap, cap = Inf)
       }
+    }
+    got <- sum(d[seq_len(n_t)])
+    if (got != totevents) {
+      warning(sprintf(paste0("The reconstruction has %d events, not the ",
+        "reported %d: `totevents` can only be matched within the last ",
+        "risk-table interval."), as.integer(got), as.integer(totevents)),
+        call. = FALSE)
     }
   }
 
@@ -282,15 +321,18 @@ msurv_clean_km <- function(time, surv, trisk) {
 #' @param measure One of `"hr"`, `"rmstdiff"` or `"survdiff"`.
 #' @param experimental Value of `arm` that identifies the experimental arm.
 #'   Every other value is treated as the comparator.
-#' @param tau RMST truncation time. One value, or one per study. Required for
-#'   `"rmstdiff"`; [commontau()] gives a safe common choice.
+#' @param tau RMST truncation time. One value, or one per study (matched by
+#'   name when `tau` is named, otherwise in order of first appearance of each
+#'   study in `data`). Required for `"rmstdiff"`; [commontau()] gives a safe
+#'   common choice.
 #' @param t Time point for `"survdiff"`.
 #' @param time,status,arm,study Column names in `data`.
 #'
 #' @return A data frame with `study`, `estimate`, `se`, and the arm-level
 #'   estimates when relevant (`experimental_estimate`, `comparator_estimate`,
-#'   `experimental_se`, `comparator_se`). HRs are returned on the HR scale with
-#'   `se` on the log scale, matching [metahr()].
+#'   `experimental_se`, `comparator_se`). For `"hr"`, `estimate` is the log
+#'   hazard ratio and `se` its standard error, as taken by
+#'   `metahr(log_hr = , se = )`; the column `hr` gives the hazard ratio.
 #'
 #' @examples
 #' set.seed(1)
@@ -321,7 +363,14 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
     if (is.null(tau)) {
       stop("`tau` is required for RMST; see `commontau()`.", call. = FALSE)
     }
-    tau <- rep_len(tau, k)
+    if (!is.null(names(tau)) && all(studies %in% names(tau))) {
+      tau <- unname(tau[studies])
+    } else if (length(tau) %in% c(1L, k)) {
+      tau <- rep_len(unname(tau), k)
+    } else {
+      stop("`tau` must have length 1, one value per study, or names matching the studies.",
+        call. = FALSE)
+    }
   }
   if (measure == "survdiff") {
     if (is.null(t) || length(t) != 1L) {
@@ -342,8 +391,9 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
     if (measure == "hr") {
       fit <- survival::coxph(survival::Surv(tt, ss) ~ as.integer(trt),
         ties = "efron")
-      return(data.frame(study = studies[j], estimate = exp(unname(stats::coef(fit))),
-        se = sqrt(unname(fit$var[1, 1]))))
+      b <- unname(stats::coef(fit))
+      return(data.frame(study = studies[j], estimate = b,
+        se = sqrt(unname(fit$var[1, 1])), hr = exp(b)))
     }
     fe <- if (measure == "rmstdiff") {
       msurv_km_rmst(tt[trt], ss[trt], tau[j])
@@ -355,8 +405,15 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
     } else {
       msurv_km_at(tt[!trt], ss[!trt], t)
     }
+    se_j <- sqrt(fe$se^2 + fc$se^2)
+    if (se_j == 0) {
+      warning("Study ", studies[j], ": the contrast has zero estimated variance ",
+        "(no events before the time point in either arm, or survival at 0); its ",
+        "SE is set to NA.", call. = FALSE)
+      se_j <- NA_real_
+    }
     data.frame(study = studies[j], estimate = fe$est - fc$est,
-      se = sqrt(fe$se^2 + fc$se^2),
+      se = se_j,
       experimental_estimate = fe$est, comparator_estimate = fc$est,
       experimental_se = fe$se, comparator_se = fc$se)
   })
@@ -371,7 +428,9 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
 #'
 #' Returns the largest truncation time at which RMST is estimable in every arm
 #' of every study: the minimum, over studies and arms, of each arm's largest
-#' observed time. Using one common `tau` keeps the pooled RMST difference
+#' observed time (the default rule of `survRM2`). This is conservative when an
+#' arm's last observation is an event, since survival is then 0 and RMST could
+#' be extended. Using one common `tau` keeps the pooled RMST difference
 #' interpretable as a single estimand.
 #'
 #' @param data A data frame with one row per patient.
@@ -380,8 +439,9 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
 #' @return A single positive number.
 #' @export
 commontau <- function(data, time = "time", arm = "arm", study = "study") {
-  key <- interaction(data[[study]], data[[arm]], drop = TRUE)
-  min(tapply(data[[time]], key, max))
+  ok <- !is.na(data[[time]])
+  key <- interaction(data[[study]][ok], data[[arm]][ok], drop = TRUE)
+  min(tapply(data[[time]][ok], key, max))
 }
 
 msurv_km_table <- function(time, status) {
