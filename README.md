@@ -111,7 +111,11 @@ method on the log scale.
 ## Validation
 
 - Hand calculations for effect construction and pooling
-- Cross-validation against `metafor` for FE, DL, PM, and REML
+- Numerical comparison with `metafor`, `meta`, `survRM2`, `survival` and
+  `reconstructKM` (FE, DL, PM, REML, Hartung-Knapp and its modification,
+  Q-profile intervals, I-squared, prediction intervals, RMST, Greenwood SE,
+  Cox HR, Kaplan-Meier reconstruction), reported in
+  `dev/validation/validation.Rmd`; these packages are not dependencies
 - Published examples from Pignon et al. and Riley et al.
 - A survival-data simulation covering PH/NPH, censoring, heterogeneity, small
   meta-analyses, null effects, and unequal information
