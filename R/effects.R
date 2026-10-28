@@ -9,7 +9,8 @@
 #' @param se Standard error for `estimate`.
 #' @param tau Optional RMST truncation time for each study.
 #' @param study Optional study labels.
-#' @param level Confidence level associated with `lower` and `upper`.
+#' @param level Confidence level associated with `lower` and `upper`; a single
+#'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level RMST
 #'   estimates used to construct the contrast.
 #' @param experimental_se,comparator_se Standard errors of the arm estimates.
@@ -91,7 +92,8 @@ esrmstdiff <- function(estimate = NULL,
 #' @param log_ratio Log RMST ratio.
 #' @param tau Optional RMST truncation time for each study.
 #' @param study Optional study labels.
-#' @param level Confidence level associated with `lower` and `upper`.
+#' @param level Confidence level associated with `lower` and `upper`; a single
+#'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level RMST
 #'   estimates used to construct the ratio.
 #' @param experimental_se,comparator_se Standard errors of the arm estimates.
@@ -179,7 +181,8 @@ esrmstratio <- function(ratio = NULL,
 #' @param se Standard error for `estimate`.
 #' @param time Fixed time point used to define the survival contrast.
 #' @param study Optional study labels.
-#' @param level Confidence level associated with `lower` and `upper`.
+#' @param level Confidence level associated with `lower` and `upper`; a single
+#'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level survival
 #'   probabilities used to construct the contrast.
 #' @param experimental_se,comparator_se Standard errors of the arm estimates.
@@ -263,7 +266,8 @@ essurvdiff <- function(estimate = NULL,
 #' @param log_ratio Log fixed-time survival ratio.
 #' @param time Fixed time point used to define the survival contrast.
 #' @param study Optional study labels.
-#' @param level Confidence level associated with `lower` and `upper`.
+#' @param level Confidence level associated with `lower` and `upper`; a single
+#'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level survival
 #'   probabilities used to construct the ratio.
 #' @param experimental_se,comparator_se Standard errors of the arm estimates.
@@ -363,6 +367,11 @@ msurv_finalize_fit <- function(fit,
 #'
 #' Fits a survival-native meta-analysis to published hazard-ratio summaries.
 #'
+#' @param level Confidence level for the pooled intervals.
+#' @param ci_level Confidence level of the published study-level
+#'   intervals in `lower` and `upper` (usually 0.95). It is kept separate
+#'   from `level` so that a 90% pooled interval does not change how the
+#'   published 95% intervals are converted to standard errors.
 #' @inheritParams eshr
 #' @inheritParams metasurv
 #'
@@ -401,6 +410,7 @@ metahr <- function(hr = NULL,
                         adhoc_hakn = TRUE,
                         prediction = c("auto", "always", "never"),
                         level = 0.95,
+                        ci_level = 0.95,
                         allow_incompatible = FALSE,
                         allow_dependent = FALSE) {
   dat <- eshr(
@@ -418,7 +428,7 @@ metahr <- function(hr = NULL,
     logrank_sign = logrank_sign,
     direction = direction,
     study = study,
-    level = level,
+    level = ci_level,
     outcome = outcome,
     experimental = experimental,
     comparator = comparator,
@@ -461,6 +471,11 @@ metahr <- function(hr = NULL,
 #'
 #' Fits a meta-analysis to restricted mean survival time differences.
 #'
+#' @param level Confidence level for the pooled intervals.
+#' @param ci_level Confidence level of the published study-level
+#'   intervals in `lower` and `upper` (usually 0.95). It is kept separate
+#'   from `level` so that a 90% pooled interval does not change how the
+#'   published 95% intervals are converted to standard errors.
 #' @inheritParams esrmstdiff
 #' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible RMST truncation
@@ -499,6 +514,7 @@ metarmstdiff <- function(estimate = NULL,
                                adhoc_hakn = TRUE,
                                prediction = c("auto", "always", "never"),
                                level = 0.95,
+                               ci_level = 0.95,
                                allow_incompatible = FALSE,
                                allow_dependent = FALSE) {
   dat <- esrmstdiff(
@@ -513,7 +529,7 @@ metarmstdiff <- function(estimate = NULL,
     covariance = covariance,
     tau = tau,
     study = study,
-    level = level,
+    level = ci_level,
     direction = direction, outcome = outcome, experimental = experimental,
     comparator = comparator, population = population, adjusted = adjusted,
     time_unit = time_unit, study_id = study_id, comparison_id = comparison_id,
@@ -557,6 +573,11 @@ metarmstdiff <- function(estimate = NULL,
 #'
 #' Fits a meta-analysis to restricted mean survival time ratios.
 #'
+#' @param level Confidence level for the pooled intervals.
+#' @param ci_level Confidence level of the published study-level
+#'   intervals in `lower` and `upper` (usually 0.95). It is kept separate
+#'   from `level` so that a 90% pooled interval does not change how the
+#'   published 95% intervals are converted to standard errors.
 #' @inheritParams esrmstratio
 #' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible RMST truncation
@@ -596,6 +617,7 @@ metarmstratio <- function(ratio = NULL,
                                 adhoc_hakn = TRUE,
                                 prediction = c("auto", "always", "never"),
                                 level = 0.95,
+                                ci_level = 0.95,
                                 allow_incompatible = FALSE,
                                 allow_dependent = FALSE) {
   dat <- esrmstratio(
@@ -611,7 +633,7 @@ metarmstratio <- function(ratio = NULL,
     covariance = covariance,
     tau = tau,
     study = study,
-    level = level,
+    level = ci_level,
     direction = direction, outcome = outcome, experimental = experimental,
     comparator = comparator, population = population, adjusted = adjusted,
     time_unit = time_unit, study_id = study_id, comparison_id = comparison_id,
@@ -655,6 +677,11 @@ metarmstratio <- function(ratio = NULL,
 #'
 #' Fits a meta-analysis to fixed-time survival differences.
 #'
+#' @param level Confidence level for the pooled intervals.
+#' @param ci_level Confidence level of the published study-level
+#'   intervals in `lower` and `upper` (usually 0.95). It is kept separate
+#'   from `level` so that a 90% pooled interval does not change how the
+#'   published 95% intervals are converted to standard errors.
 #' @inheritParams essurvdiff
 #' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible fixed time points
@@ -693,6 +720,7 @@ metasurvdiff <- function(estimate = NULL,
                               adhoc_hakn = TRUE,
                               prediction = c("auto", "always", "never"),
                               level = 0.95,
+                              ci_level = 0.95,
                               allow_incompatible = FALSE,
                               allow_dependent = FALSE) {
   dat <- essurvdiff(
@@ -707,7 +735,7 @@ metasurvdiff <- function(estimate = NULL,
     covariance = covariance,
     time = time,
     study = study,
-    level = level,
+    level = ci_level,
     direction = direction, outcome = outcome, experimental = experimental,
     comparator = comparator, population = population, adjusted = adjusted,
     time_unit = time_unit, study_id = study_id, comparison_id = comparison_id,
@@ -751,6 +779,11 @@ metasurvdiff <- function(estimate = NULL,
 #'
 #' Fits a meta-analysis to fixed-time survival ratios.
 #'
+#' @param level Confidence level for the pooled intervals.
+#' @param ci_level Confidence level of the published study-level
+#'   intervals in `lower` and `upper` (usually 0.95). It is kept separate
+#'   from `level` so that a 90% pooled interval does not change how the
+#'   published 95% intervals are converted to standard errors.
 #' @inheritParams essurvratio
 #' @inheritParams metasurv
 #' @param allow_incompatible Logical; if `FALSE`, incompatible fixed time points
@@ -790,6 +823,7 @@ metasurvratio <- function(ratio = NULL,
                                adhoc_hakn = TRUE,
                                prediction = c("auto", "always", "never"),
                                level = 0.95,
+                               ci_level = 0.95,
                                allow_incompatible = FALSE,
                                allow_dependent = FALSE) {
   dat <- essurvratio(
@@ -805,7 +839,7 @@ metasurvratio <- function(ratio = NULL,
     covariance = covariance,
     time = time,
     study = study,
-    level = level,
+    level = ci_level,
     direction = direction, outcome = outcome, experimental = experimental,
     comparator = comparator, population = population, adjusted = adjusted,
     time_unit = time_unit, study_id = study_id, comparison_id = comparison_id,
