@@ -10,6 +10,7 @@
   common = !is.null(x$fixed),
   random = !is.null(x$random),
   overall = TRUE,
+  prediction = FALSE,
   leftcols = NULL,
   leftlabs = NULL,
   rightcols = NULL,
@@ -23,22 +24,15 @@
   label.right = NULL,
   text.common = "Fixed-effect model",
   text.random = "Random-effects model",
-  prediction = FALSE,
   text.predict = "Prediction interval",
   hetstat = TRUE,
   details = TRUE,
   header.line = TRUE,
   digits = 2,
   digits.weight = 1,
-  just.studlab = c("left", "center", "right"),
-  just.addcols = c("right", "center", "left"),
-  col.study = "black",
-  col.square = "black",
-  col.square.lines = "black",
+  col.square = "gray30",
   col.diamond = "gray70",
-  col.diamond.lines = "black",
-  col.label = "black",
-  col.header.line = "gray50",
+  col.predict = "gray85",
   cex = 0.9,
   ...
 )
@@ -46,86 +40,70 @@
 \arguments{
 \item{x}{A fitted \code{metasurv} object.}
 
-\item{sortvar}{Optional ordering variable for study rows.}
+\item{sortvar}{Optional numeric or character vector of length \code{k} used to
+order the study rows.}
 
-\item{common}{Logical; print the fixed-effect pooled row if available.}
+\item{common}{Logical; draw the fixed-effect pooled row if available.}
 
-\item{random}{Logical; print the random-effects pooled row if available.}
+\item{random}{Logical; draw the random-effects pooled row if available.}
 
-\item{overall}{Logical; if \code{FALSE}, suppress pooled rows.}
+\item{overall}{Logical; if \code{FALSE}, suppress all pooled rows.}
 
-\item{leftcols}{Columns shown on the left.}
+\item{prediction}{Logical; draw the prediction interval row.}
 
-\item{leftlabs}{Optional labels for left columns.}
+\item{leftcols, rightcols}{Columns printed left and right of the forest
+region. Built-in columns are \code{"studlab"}, \code{"effect"}, \code{"ci"},
+\code{"effect.ci"}, \code{"w.fixed"}, and \code{"w.random"}; any other name is looked up
+in the stored study data (for example \code{"tau"} or \code{"time"}). Use \code{FALSE}
+for no columns.}
 
-\item{rightcols}{Columns shown on the right.}
+\item{leftlabs, rightlabs}{Optional column headers.}
 
-\item{rightlabs}{Optional labels for right columns.}
+\item{weight.study}{Which model's weights the default right column shows:
+\code{"same"} (random if fitted, else fixed), \code{"common"}, or \code{"random"}.}
 
-\item{weight.study}{Which model's study weights to print by default on the
-right side. One of \code{"same"}, \code{"common"}, or \code{"random"}.}
+\item{backtransf}{Logical; show ratio measures on the natural scale.}
 
-\item{backtransf}{Logical; if \code{TRUE}, display ratio measures on the natural
-scale.}
+\item{xlim}{Optional limits of the forest axis, on the displayed scale.}
 
-\item{xlim}{Optional x-axis limits. For ratio measures with
-\code{backtransf = TRUE}, limits must be on the natural scale.}
+\item{xlab}{Optional axis label.}
 
-\item{xlab}{Optional x-axis label.}
+\item{smlab}{Optional label above the forest region.}
 
-\item{smlab}{Optional summary-measure label shown above the forest region.}
+\item{label.left, label.right}{Optional labels under the two sides of the
+axis (for example "Favours experimental").}
 
-\item{label.left}{Optional label shown below the left side of the forest axis.}
+\item{text.common, text.random, text.predict}{Labels for the pooled rows.}
 
-\item{label.right}{Optional label shown below the right side of the forest
-axis.}
+\item{hetstat}{Logical; print heterogeneity statistics.}
 
-\item{text.common}{Label for the fixed-effect pooled row.}
+\item{details}{Logical; print the estimation methods.}
 
-\item{text.random}{Label for the random-effects pooled row.}
+\item{header.line}{Logical; draw a line under the column headers.}
 
-\item{prediction}{Logical; print the random-effects prediction interval row
-if available.}
+\item{digits}{Digits for effects and intervals.}
 
-\item{text.predict}{Label for the prediction interval row.}
+\item{digits.weight}{Digits for weights.}
 
-\item{hetstat}{Logical; print heterogeneity statistics beneath the plot.}
+\item{col.square, col.diamond, col.predict}{Fill colours.}
 
-\item{details}{Logical; print details on model fitting methods.}
+\item{cex}{Text size.}
 
-\item{header.line}{Logical; draw a separating line beneath the headers.}
-
-\item{digits}{Number of digits for effects and intervals.}
-
-\item{digits.weight}{Number of digits for weights.}
-
-\item{just.studlab}{Justification for the study label column.}
-
-\item{just.addcols}{Justification for additional columns.}
-
-\item{col.study}{Line and point colour for study rows.}
-
-\item{col.square}{Fill colour for study squares.}
-
-\item{col.square.lines}{Border colour for study squares.}
-
-\item{col.diamond}{Fill colour for pooled diamonds.}
-
-\item{col.diamond.lines}{Border colour for pooled diamonds.}
-
-\item{col.label}{Text colour.}
-
-\item{col.header.line}{Colour of the header separator line.}
-
-\item{cex}{Overall text scaling factor.}
-
-\item{...}{Passed on to \code{meta::forest()}.}
+\item{...}{Unused; kept for compatibility.}
 }
 \value{
-Invisibly returns the list produced by \code{meta::forest()}.
+Invisibly, a list with the plotted study rows, pooled rows,
+columns, labels, and axis settings.
 }
 \description{
-Delegates rendering to \code{meta::forest()} after adapting the fitted
-\code{metasurv} object to a \code{meta::metagen} object. This uses the actual plotting
-code path from the \code{meta} package instead of a local approximation.
+Draws a forest plot with base graphics: one row per study (point estimate,
+confidence interval, and a square whose area is proportional to the study
+weight), pooled diamonds for the fitted models, an optional prediction
+interval bar, text columns on both sides, and heterogeneity statistics.
+Ratio measures are plotted on the log scale and labelled on the natural
+scale. All numbers shown come from the fitted object; nothing is refitted.
+}
+\details{
+Study intervals are Wald intervals \verb{yi +/- z * sei} at the fit's \code{level}.
+Pooled intervals and the prediction interval are those stored in the fit.
 }
