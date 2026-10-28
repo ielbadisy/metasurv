@@ -30,6 +30,11 @@
 - REML tau-squared is refined by solving its score equation, which brings it
   in line with `metafor` to about 1e-11.
 - `grDevices` (base R) added to Imports.
+- New `msurvstyle()`: optional plot styling (colours, line width, text size,
+  font family, confidence-interval format) with three themes, `"classic"`
+  (default, unchanged look), `"colour"` (Okabe-Ito), and `"mono"`. Every plot
+  takes a `style` argument; `options(metasurv.style = ...)` sets a session
+  default. Existing colour arguments still override the style.
 - `survival` moved to Imports and is the only non-base dependency. The forest
   plot is now drawn with base graphics; `meta` is no longer used. Comparison
   packages are no longer in Suggests: numerical comparisons live in
