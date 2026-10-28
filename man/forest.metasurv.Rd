@@ -30,10 +30,11 @@
   header.line = TRUE,
   digits = 2,
   digits.weight = 1,
-  col.square = "gray30",
-  col.diamond = "gray70",
-  col.predict = "gray85",
-  cex = 0.9,
+  col.square = NULL,
+  col.diamond = NULL,
+  col.predict = NULL,
+  cex = NULL,
+  style = NULL,
   ...
 )
 }
@@ -85,9 +86,14 @@ axis (for example "Favours experimental").}
 
 \item{digits.weight}{Digits for weights.}
 
-\item{col.square, col.diamond, col.predict}{Fill colours.}
+\item{col.square, col.diamond, col.predict}{Fill colours; override the
+matching elements of \code{style}.}
 
-\item{cex}{Text size.}
+\item{cex}{Text size; overrides \code{style$cex}.}
+
+\item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name (\code{"classic"},
+\code{"colour"}, \code{"mono"}). Defaults to \code{getOption("metasurv.style")}, then to
+\code{msurvstyle()}.}
 
 \item{...}{Unused; kept for compatibility.}
 }

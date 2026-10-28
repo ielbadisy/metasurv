@@ -70,8 +70,12 @@ funnel <- function(x, ...) {
 #' @param header.line Logical; draw a line under the column headers.
 #' @param digits Digits for effects and intervals.
 #' @param digits.weight Digits for weights.
-#' @param col.square,col.diamond,col.predict Fill colours.
-#' @param cex Text size.
+#' @param col.square,col.diamond,col.predict Fill colours; override the
+#'   matching elements of `style`.
+#' @param cex Text size; overrides `style$cex`.
+#' @param style A [msurvstyle()] object or a theme name (`"classic"`,
+#'   `"colour"`, `"mono"`). Defaults to `getOption("metasurv.style")`, then to
+#'   `msurvstyle()`.
 #' @param ... Unused; kept for compatibility.
 #'
 #' @return Invisibly, a list with the plotted study rows, pooled rows,
@@ -102,12 +106,20 @@ forest.metasurv <- function(x,
                             header.line = TRUE,
                             digits = 2,
                             digits.weight = 1,
-                            col.square = "gray30",
-                            col.diamond = "gray70",
-                            col.predict = "gray85",
-                            cex = 0.9,
+                            col.square = NULL,
+                            col.diamond = NULL,
+                            col.predict = NULL,
+                            cex = NULL,
+                            style = NULL,
                             ...) {
   weight.study <- match.arg(weight.study)
+  st <- msurv_style(style)
+  if (is.null(col.square)) col.square <- st$square
+  if (is.null(col.diamond)) col.diamond <- st$diamond
+  if (is.null(col.predict)) col.predict <- st$predict
+  if (is.null(cex)) cex <- st$cex
+  lwd <- st$lwd
+  ci_fmt <- function(lo, hi) sprintf(st$ci.format, lo, hi)
   if (isTRUE(prediction) && (is.null(x$random) || is.null(x$random$prediction))) {
     stop(
       "No prediction interval is stored. Refit with at least five studies or set `prediction = \"always\"` explicitly.",
@@ -157,8 +169,8 @@ forest.metasurv <- function(x,
     study_vals <- switch(col,
       studlab = rows$study,
       effect = fmt(rows$estimate),
-      ci = sprintf("[%s; %s]", fmt(rows$lower), fmt(rows$upper)),
-      effect.ci = sprintf("%s [%s; %s]", fmt(rows$estimate), fmt(rows$lower), fmt(rows$upper)),
+      ci = ci_fmt(fmt(rows$lower), fmt(rows$upper)),
+      effect.ci = paste(fmt(rows$estimate), ci_fmt(fmt(rows$lower), fmt(rows$upper))),
       w.fixed = paste0(msurv_pretty_num(rows$w.fixed, digits.weight), "%"),
       w.random = paste0(msurv_pretty_num(rows$w.random, digits.weight), "%"),
       {
@@ -173,9 +185,9 @@ forest.metasurv <- function(x,
       switch(col,
         studlab = c(fixed = text.common, random = text.random, prediction = text.predict)[[nm]],
         effect = if (nm == "prediction") "" else fmt(v[1]),
-        ci = sprintf("[%s; %s]", fmt(v[2]), fmt(v[3])),
-        effect.ci = if (nm == "prediction") sprintf("[%s; %s]", fmt(v[2]), fmt(v[3])) else
-          sprintf("%s [%s; %s]", fmt(v[1]), fmt(v[2]), fmt(v[3])),
+        ci = ci_fmt(fmt(v[2]), fmt(v[3])),
+        effect.ci = if (nm == "prediction") ci_fmt(fmt(v[2]), fmt(v[3])) else
+          paste(fmt(v[1]), ci_fmt(fmt(v[2]), fmt(v[3]))),
         w.fixed = if (nm == "fixed") "100%" else if (nm == "random") "--" else "",
         w.random = if (nm == "random") "100%" else if (nm == "fixed") "--" else "",
         ""
@@ -215,7 +227,7 @@ forest.metasurv <- function(x,
     isTRUE(details)
   ylim <- c(y_bottom - 3.2 - n_het, y_head + 1)
 
-  op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA)
+  op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA, family = st$family)
   on.exit(graphics::par(op), add = TRUE)
   graphics::plot.new()
   graphics::plot.window(xlim = c(0, 1), ylim = ylim)
@@ -262,34 +274,44 @@ forest.metasurv <- function(x,
   graphics::text((f0 + f1) / 2, y_lab, if (is.null(smlab)) x$measure else smlab,
     font = 2, cex = cex
   )
-  if (isTRUE(header.line)) graphics::segments(0, y_head - 0.5, 1, y_head - 0.5, col = "gray50")
+  if (isTRUE(header.line)) {
+    graphics::segments(0, y_head - 0.5, 1, y_head - 0.5, col = st$header, lwd = lwd)
+  }
 
   # Text columns.
   is_pool <- c(rep(FALSE, k), rep(TRUE, n_pool))
   for (j in seq_along(leftcols)) {
     graphics::text(left_x[j], y_all, left_txt[[j]], adj = c(0, 0.5), cex = cex,
-      font = ifelse(is_pool, 2, 1)
+      font = ifelse(is_pool, st$font.pooled, 1)
     )
   }
   for (j in seq_along(rightcols)) {
     graphics::text(right_x[j + 1] - gap / 2, y_all, right_txt[[j]], adj = c(1, 0.5), cex = cex,
-      font = ifelse(is_pool, 2, 1)
+      font = ifelse(is_pool, st$font.pooled, 1)
     )
   }
 
   # Reference line, study rows, pooled rows.
-  graphics::segments(map(null_value), y_bottom - 0.6, map(null_value), y_head - 0.5, col = "gray40")
+  graphics::segments(map(null_value), y_bottom - 0.6, map(null_value), y_head - 0.5,
+    col = st$refline, lwd = lwd
+  )
   if (random) {
     graphics::segments(map(clip(pooled$random[1])), y_bottom - 0.6, map(clip(pooled$random[1])),
-      y_head - 0.5, lty = 2, col = "gray60"
+      y_head - 0.5, lty = 2, col = st$poolline, lwd = lwd
     )
   }
   for (i in seq_len(k)) {
     lo <- rows$lower[i]
     hi <- rows$upper[i]
-    graphics::segments(map(clip(lo)), y_study[i], map(clip(hi)), y_study[i])
-    if (lo < xlim_a[1]) graphics::arrows(map(xlim_a[1]) + 0.01, y_study[i], map(xlim_a[1]), y_study[i], length = 0.05)
-    if (hi > xlim_a[2]) graphics::arrows(map(xlim_a[2]) - 0.01, y_study[i], map(xlim_a[2]), y_study[i], length = 0.05)
+    graphics::segments(map(clip(lo)), y_study[i], map(clip(hi)), y_study[i], col = st$ci, lwd = lwd)
+    if (lo < xlim_a[1]) {
+      graphics::arrows(map(xlim_a[1]) + 0.01, y_study[i], map(xlim_a[1]), y_study[i],
+        length = 0.05, col = st$ci, lwd = lwd)
+    }
+    if (hi > xlim_a[2]) {
+      graphics::arrows(map(xlim_a[2]) - 0.01, y_study[i], map(xlim_a[2]), y_study[i],
+        length = 0.05, col = st$ci, lwd = lwd)
+    }
   }
   w_show <- rows[[default_w]]
   if (all(!is.finite(w_show))) w_show <- rep(1, k)
@@ -303,11 +325,11 @@ forest.metasurv <- function(x,
     v <- clip(pooled[[nm]])
     if (nm == "prediction") {
       graphics::rect(map(v[2]), y_pool[j] - 0.15, map(v[3]), y_pool[j] + 0.15,
-        col = col.predict, border = "black"
+        col = col.predict, border = st$border, lwd = lwd
       )
     } else {
       graphics::polygon(map(c(v[2], v[1], v[3], v[1])), y_pool[j] + c(0, 0.35, 0, -0.35),
-        col = col.diamond, border = "black"
+        col = col.diamond, border = st$border, lwd = lwd
       )
     }
   }
@@ -317,8 +339,8 @@ forest.metasurv <- function(x,
   tk <- msurv_axis_ticks(xlim_a, log_axis, msurv_tick_gap(xlim_a, f1 - f0, cex * 0.9))
   at <- tk$at
   ticks <- tk$labels
-  graphics::segments(f0, y_axis, f1, y_axis)
-  graphics::segments(map(at), y_axis, map(at), y_axis - 0.2)
+  graphics::segments(f0, y_axis, f1, y_axis, lwd = lwd)
+  graphics::segments(map(at), y_axis, map(at), y_axis - 0.2, lwd = lwd)
   graphics::text(map(at), y_axis - 0.5, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
   graphics::text((f0 + f1) / 2, y_axis - 1.2,
     if (is.null(xlab)) (if (log_axis) x$natural_scale else x$analysis_scale) else xlab,
