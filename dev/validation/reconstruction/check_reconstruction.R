@@ -62,7 +62,7 @@ res <- replicate(50, {
   ip
   }, error = function(e) NULL)
   tau <- 24
-  f <- function(z) c(log(ipdcontrast(z, "hr", experimental = "trt")$estimate),
+  f <- function(z) c(ipdcontrast(z, "hr", experimental = "trt")$estimate,
     ipdcontrast(z, "rmstdiff", experimental = "trt", tau = tau)$estimate,
     nrow(z), sum(z$status))
   c(true = f(tr), own = f(rc), ipdfromkm = if (is.null(ip)) rep(NA, 4) else f(ip))
