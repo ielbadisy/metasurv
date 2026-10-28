@@ -11,18 +11,32 @@ km_points <- function(x) {
     surv = c(1, as.vector(rbind(c(1, f$surv[-length(f$surv)]), f$surv))))
 }
 
-test_that("RMST and its SE match survRM2", {
-  skip_if_not_installed("survRM2")
+rmst_by_hand <- function(x, tau) {
+  # Area under the KM step function up to tau, and the KM (survRM2) variance
+  # sum_j A_j^2 d_j / (n_j (n_j - d_j)), A_j = area from t_j to tau.
+  f <- survival::survfit(survival::Surv(time, status) ~ 1, x)
+  keep <- f$time <= tau
+  tt <- c(0, f$time[keep], tau)
+  ss <- c(1, f$surv[keep])
+  area <- sum(diff(tt) * ss)
+  ev <- keep & f$n.event > 0
+  a_j <- vapply(f$time[ev], function(t0) {
+    sum(diff(pmax(tt, t0)) * ss)
+  }, numeric(1))
+  d <- f$n.event[ev]; n <- f$n.risk[ev]
+  list(rmst = area, var = sum(a_j^2 * d / (n * (n - d))))
+}
+
+test_that("RMST and its SE match a hand computation", {
   a <- sim_arm(150, 14, 1)
   b <- sim_arm(150, 10, 2)
   d <- rbind(cbind(a, arm = "trt"), cbind(b, arm = "ctl"))
   d$study <- "S"
   own <- ipdcontrast(d, "rmstdiff", experimental = "trt", tau = 18)
-  ref <- survRM2::rmst2(d$time, d$status, as.integer(d$arm == "trt"),
-    tau = 18)$unadjusted.result
-  expect_equal(own$estimate, ref[1, 1], tolerance = 1e-10)
-  expect_equal(own$se, (ref[1, 3] - ref[1, 2]) / (2 * stats::qnorm(0.975)),
-    tolerance = 1e-8)
+  ha <- rmst_by_hand(a, 18)
+  hb <- rmst_by_hand(b, 18)
+  expect_equal(own$estimate, ha$rmst - hb$rmst, tolerance = 1e-10)
+  expect_equal(own$se, sqrt(ha$var + hb$var), tolerance = 1e-8)
 })
 
 test_that("survival at t and Greenwood SE match survfit", {
