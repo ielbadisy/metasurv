@@ -1,0 +1,66 @@
+---
+title: "Hazard-Ratio Meta-Analysis"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Hazard-Ratio Meta-Analysis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette shows the canonical hazard-ratio workflow in `metasurv`.
+
+```{r}
+library(metasurv)
+
+fit <- metasurv_hr(
+  hr = c(0.72, 0.91, 0.64, 1.05, 0.83),
+  lower = c(0.55, 0.78, 0.44, 0.85, 0.68),
+  upper = c(0.94, 1.06, 0.93, 1.30, 1.01),
+  study = c("Trial A", "Trial B", "Trial C", "Trial D", "Trial E"),
+  outcome = "overall survival",
+  experimental = "active treatment",
+  comparator = "control",
+  population = "intention-to-treat",
+  adjusted = FALSE,
+  model = "both",
+  method_tau = "REML",
+  hakn = TRUE
+)
+
+summary(fit)
+```
+
+```{r}
+confint(fit, model = "random", transf = TRUE)
+confint(fit, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r, fig.width = 9, fig.height = 5}
+forest(
+  fit,
+  prediction = TRUE,
+  leftcols = "studlab",
+  rightcols = c("effect.ci", "w.random"),
+  smlab = "Hazard ratio"
+)
+```
+
+The forest plot reports study-level effects and pooled estimates on the natural
+hazard-ratio scale, while all model fitting is performed internally on the
+log-hazard-ratio scale.
+
+Reported HRs are not the only supported source. With log-rank
+observed-minus-expected events and variance, `as_msurv_hr(oe=, v=)` calculates
+`log(HR) = (O-E)/V` and `SE = 1/sqrt(V)`. The sign convention must describe the
+experimental arm relative to the comparator. A comparator-versus-experimental
+effect can instead be supplied with `direction = "comparator_vs_experimental"`;
+it is inverted before pooling.
+
+Hazard-ratio synthesis does not diagnose proportional hazards. Under
+non-proportional hazards, a Cox HR is generally a time- and censoring-dependent
+weighted average. Analysts should consider RMST or prespecified fixed-time
+survival effects when a constant HR is not clinically meaningful.

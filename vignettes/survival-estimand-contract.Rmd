@@ -1,0 +1,95 @@
+---
+title: "The Survival Estimand Contract"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{The Survival Estimand Contract}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+An analysis-scale number and variance do not completely identify a survival
+estimand. Overall survival and progression-free survival HRs, RMST differences
+at different horizons, or estimates from different analysis populations are
+not interchangeable merely because they can all be passed to a generic
+inverse-variance model.
+
+`metasurv` records the following contract for every effect:
+
+- `outcome`, `population`, and `adjusted`;
+- `experimental`, `comparator`, and canonical effect `direction`;
+- `time` or `tau` and `time_unit` where applicable; and
+- `study_id`, `comparison_id`, `shared_control_id`, and `effect_id`.
+
+```{r}
+library(metasurv)
+
+dat <- as_msurv_hr(
+  hr = c(0.78, 0.85), lower = c(0.61, 0.68), upper = c(0.99, 1.06),
+  study = c("Trial A", "Trial B"),
+  outcome = "overall survival",
+  experimental = "active treatment", comparator = "control",
+  population = "intention-to-treat", adjusted = FALSE
+)
+dat
+```
+
+## Incompatibility
+
+The endpoint wrappers stop if known values of outcome, population, adjustment
+status, or time unit differ. RMST and fixed-time wrappers additionally require
+equal numerical horizons. `allow_incompatible = TRUE` is an audit escape hatch,
+not a method for making unlike estimands comparable; it emits and stores a
+warning.
+
+## Dependence
+
+The V1 model assumes independent study effects. A repeated `study_id` or
+`shared_control_id` therefore stops the analysis. `allow_dependent = TRUE`
+exists only for sensitivity work where the analyst accepts that the reported
+standard errors are not valid. A future multivariate model should use an
+explicit sampling covariance matrix instead.
+
+## Inference
+
+The default random-effects model uses REML and a modified Hartung-Knapp
+confidence interval. The modification prevents the Hartung-Knapp standard
+error from becoming smaller than the conventional random-effects standard
+error. Prediction intervals use a t approximation and are suppressed by
+default with fewer than five studies. The explicit `prediction = "always"`
+override is intended only for sensitivity analysis.
+
+`summary()` reports Q, I-squared, H-squared, tau-squared, and approximate
+Q-profile intervals for tau-squared and I-squared. `influence()` provides
+leave-one-out changes in the pooled estimate and tau-squared.
+`metasurv_sensitivity()` reports conventional Wald, unmodified Hartung-Knapp,
+and modified Hartung-Knapp intervals using the same heterogeneity estimate. If
+their significance conclusions differ, the fit stores an instability warning.
+
+A fixed-effect model is not a remedy for a wide random-effects interval. It is
+appropriate only when the common-effect assumption is justified scientifically
+before results are inspected. With very few studies, absence of statistical
+significance must not be interpreted as evidence that there is no effect.
+
+## Assumptions
+
+The model assumes independent, approximately normal study effects with usable
+within-study variances. Random-effects inference additionally assumes that the
+included studies represent a meaningful distribution of compatible effects.
+Neither statistical heterogeneity nor an override can repair clinical or
+methodological incompatibility.
+
+## References
+
+- Higgins JPT, Thompson SG, Spiegelhalter DJ. A re-evaluation of random-effects
+  meta-analysis. *Journal of the Royal Statistical Society A*. 2009.
+- Knapp G, Hartung J. Improved tests for a random effects meta-regression with a
+  single covariate. *Statistics in Medicine*. 2003.
+- Parmar MKB, Torri V, Stewart L. Extracting summary statistics to perform
+  meta-analyses of published literature for survival endpoints. *Statistics in
+  Medicine*. 1998.
+- Tierney JF et al. Practical methods for incorporating summary time-to-event
+  data into meta-analysis. *Trials*. 2007.

@@ -1,0 +1,40 @@
+---
+title: "Getting Started with metasurv"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with metasurv}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+`metasurv` is an estimand-aware package for aggregate-data meta-analysis of
+survival outcomes. It standardizes published effects and retains the metadata
+needed to decide whether effects are scientifically compatible.
+
+```{r}
+library(metasurv)
+data("msurv_hr_example", package = "metasurv")
+
+msurv_hr_example
+```
+
+```{r}
+as_msurv_hr(
+  hr = msurv_hr_example$hr,
+  lower = msurv_hr_example$lower,
+  upper = msurv_hr_example$upper,
+  study = msurv_hr_example$study,
+  outcome = "overall survival",
+  experimental = "active treatment",
+  comparator = "control",
+  population = "intention-to-treat"
+)
+```
+
+For time-indexed estimands, also specify the numerical horizon and its unit.
+Repeated study identifiers and shared-control identifiers are rejected because
+the core inverse-variance model assumes independent effects.

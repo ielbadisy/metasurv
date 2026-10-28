@@ -1,0 +1,68 @@
+---
+title: "RMST Meta-Analysis"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{RMST Meta-Analysis}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Restricted mean survival time workflows are supported on both the difference and
+ratio scales. Compatibility of truncation times is checked explicitly.
+
+```{r}
+library(metasurv)
+
+fit_diff <- metasurv_rmst_diff(
+  estimate = c(1.2, 0.8, 1.0, 1.4, 1.1),
+  se = c(0.2, 0.3, 0.25, 0.22, 0.24),
+  tau = rep(24, 5),
+  time_unit = "months",
+  outcome = "overall survival",
+  study = c("Trial A", "Trial B", "Trial C", "Trial D", "Trial E"),
+  model = "both",
+  method_tau = "PM"
+)
+
+summary(fit_diff)
+```
+
+```{r, fig.width = 9, fig.height = 5}
+forest(
+  fit_diff,
+  prediction = TRUE,
+  leftcols = c("studlab", "tau"),
+  rightcols = c("effect.ci", "w.random"),
+  smlab = "RMST difference"
+)
+```
+
+```{r}
+fit_ratio <- metasurv_rmst_ratio(
+  ratio = c(1.12, 1.08, 1.15, 1.05, 1.10),
+  lower = c(1.01, 0.98, 1.03, 0.95, 0.99),
+  upper = c(1.24, 1.19, 1.28, 1.16, 1.22),
+  tau = rep(24, 5),
+  time_unit = "months",
+  outcome = "overall survival",
+  study = c("Trial A", "Trial B", "Trial C", "Trial D", "Trial E"),
+  model = "random",
+  method_tau = "REML"
+)
+
+summary(fit_ratio)
+```
+
+The RMST ratio fit reports pooled results on the natural ratio scale while
+retaining log-ratio calculations internally.
+
+The truncation time and time unit jointly define the estimand. A value of `24`
+months is not compatible with `24` weeks. Arm-level RMST estimates and standard
+errors can be supplied with `experimental_estimate`, `comparator_estimate`,
+`experimental_se`, and `comparator_se`. For independent randomized arms the
+covariance is zero; use `covariance` only when a justified covariance estimate
+is available.

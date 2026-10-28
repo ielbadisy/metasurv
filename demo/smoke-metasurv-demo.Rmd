@@ -1,0 +1,261 @@
+---
+title: "metasurv Full Demo: Smoking Relapse Dataset"
+author: "metasurv demo"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 9,
+  fig.height = 5,
+  warning = FALSE,
+  message = FALSE
+)
+
+root_dir <- normalizePath(file.path(dirname(knitr::current_input()), ".."))
+pkgload::load_all(root_dir, export_all = FALSE, helpers = FALSE, quiet = TRUE)
+smoke_path <- file.path(root_dir, "inst", "extdata", "msurv_smoke_demo.csv")
+smoke <- read.csv(smoke_path, stringsAsFactors = FALSE)
+
+fmt_interval <- function(x) {
+  sprintf("[%.3f, %.3f]", x[1], x[2])
+}
+
+result_row <- function(label, fit, random = !is.null(fit$random)) {
+  fixed_est <- if (!is.null(fit$fixed)) unname(coef(fit, model = "fixed", transf = TRUE)) else NA_real_
+  fixed_ci <- if (!is.null(fit$fixed)) confint(fit, model = "fixed", transf = TRUE)[1, ] else c(NA_real_, NA_real_)
+  random_est <- if (random) unname(coef(fit, model = "random", transf = TRUE)) else NA_real_
+  random_ci <- if (random) confint(fit, model = "random", transf = TRUE)[1, ] else c(NA_real_, NA_real_)
+  pred_ci <- if (random) predict(fit, transf = TRUE)$interval else c(NA_real_, NA_real_)
+
+  data.frame(
+    measure = label,
+    fixed_estimate = fixed_est,
+    fixed_ci = fmt_interval(fixed_ci),
+    random_estimate = random_est,
+    random_ci = fmt_interval(random_ci),
+    prediction_interval = fmt_interval(pred_ci),
+    stringsAsFactors = FALSE
+  )
+}
+```
+
+# Overview
+
+This HTML demo uses a smoking-relapse aggregate dataset with one row per trial
+and shows the full `metasurv` workflow across all currently implemented
+endpoint families:
+
+- hazard ratio
+- RMST difference
+- RMST ratio
+- fixed-time survival difference
+- fixed-time survival ratio
+- median survival difference
+
+```{r smoke-data}
+knitr::kable(smoke, digits = 3, caption = "Smoking-relapse aggregate dataset used in this demo")
+```
+
+# Hazard ratio
+
+```{r fit-hr}
+fit_hr <- metasurv_hr(
+  hr = smoke$hr,
+  lower = smoke$hr_lower,
+  upper = smoke$hr_upper,
+  study = smoke$study,
+  model = "both",
+  method_tau = "REML",
+  hakn = TRUE
+)
+
+summary(fit_hr)
+confint(fit_hr, model = "random", transf = TRUE)
+confint(fit_hr, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r plot-hr-forest}
+forest(
+  fit_hr,
+  prediction = TRUE,
+  smlab = "Hazard ratio",
+  leftcols = "studlab",
+  rightcols = c("effect.ci", "w.random")
+)
+```
+
+```{r plot-hr-funnel}
+funnel(fit_hr, model = "random")
+```
+
+# RMST difference
+
+```{r fit-rmst-diff}
+fit_rmst_diff <- metasurv_rmst_diff(
+  estimate = smoke$rmst_diff,
+  se = smoke$rmst_diff_se,
+  tau = smoke$tau,
+  study = smoke$study,
+  model = "both",
+  method_tau = "PM",
+  hakn = TRUE
+)
+
+summary(fit_rmst_diff)
+confint(fit_rmst_diff, model = "random", transf = TRUE)
+confint(fit_rmst_diff, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r plot-rmst-diff}
+forest(
+  fit_rmst_diff,
+  prediction = TRUE,
+  smlab = "RMST difference",
+  leftcols = c("studlab", "tau"),
+  rightcols = c("effect.ci", "w.random")
+)
+```
+
+# RMST ratio
+
+```{r fit-rmst-ratio}
+fit_rmst_ratio <- metasurv_rmst_ratio(
+  ratio = smoke$rmst_ratio,
+  lower = smoke$rmst_ratio_lower,
+  upper = smoke$rmst_ratio_upper,
+  tau = smoke$tau,
+  study = smoke$study,
+  model = "both",
+  method_tau = "REML",
+  hakn = TRUE
+)
+
+summary(fit_rmst_ratio)
+confint(fit_rmst_ratio, model = "random", transf = TRUE)
+confint(fit_rmst_ratio, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r plot-rmst-ratio}
+forest(
+  fit_rmst_ratio,
+  prediction = TRUE,
+  smlab = "RMST ratio",
+  leftcols = c("studlab", "tau"),
+  rightcols = c("effect.ci", "w.random")
+)
+```
+
+# Fixed-time survival difference
+
+```{r fit-survdiff}
+fit_survdiff <- metasurv_survdiff(
+  estimate = smoke$surv_diff,
+  lower = smoke$surv_diff_lower,
+  upper = smoke$surv_diff_upper,
+  time = smoke$timepoint,
+  study = smoke$study,
+  model = "both",
+  method_tau = "PM",
+  hakn = TRUE
+)
+
+summary(fit_survdiff)
+confint(fit_survdiff, model = "random", transf = TRUE)
+confint(fit_survdiff, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r plot-survdiff}
+forest(
+  fit_survdiff,
+  prediction = TRUE,
+  smlab = "Fixed-time survival difference",
+  leftcols = c("studlab", "time"),
+  rightcols = c("effect", "ci", "w.random")
+)
+```
+
+# Fixed-time survival ratio
+
+```{r fit-survratio}
+fit_survratio <- metasurv_survratio(
+  ratio = smoke$surv_ratio,
+  lower = smoke$surv_ratio_lower,
+  upper = smoke$surv_ratio_upper,
+  time = smoke$timepoint,
+  study = smoke$study,
+  model = "both",
+  method_tau = "REML",
+  hakn = TRUE
+)
+
+summary(fit_survratio)
+confint(fit_survratio, model = "random", transf = TRUE)
+confint(fit_survratio, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r plot-survratio}
+forest(
+  fit_survratio,
+  prediction = TRUE,
+  smlab = "Fixed-time survival ratio",
+  leftcols = c("studlab", "time"),
+  rightcols = c("effect.ci", "w.random")
+)
+```
+
+# Median survival difference
+
+```{r fit-median}
+fit_median <- metasurv_median(
+  estimate = smoke$median_diff,
+  lower = smoke$median_diff_lower,
+  upper = smoke$median_diff_upper,
+  study = smoke$study,
+  model = "both",
+  method_tau = "PM",
+  hakn = TRUE
+)
+
+summary(fit_median)
+confint(fit_median, model = "random", transf = TRUE)
+confint(fit_median, model = "random", transf = TRUE, type = "prediction")
+```
+
+```{r plot-median}
+forest(
+  fit_median,
+  prediction = TRUE,
+  smlab = "Median survival difference",
+  leftcols = "studlab",
+  rightcols = c("effect", "ci", "w.random")
+)
+```
+
+# Consolidated results
+
+```{r consolidated-results}
+all_results <- rbind(
+  result_row("Hazard ratio", fit_hr),
+  result_row("RMST difference", fit_rmst_diff),
+  result_row("RMST ratio", fit_rmst_ratio),
+  result_row("Fixed-time survival difference", fit_survdiff),
+  result_row("Fixed-time survival ratio", fit_survratio),
+  result_row("Median survival difference", fit_median)
+)
+
+knitr::kable(all_results, digits = 3, caption = "Consolidated metasurv results from the smoking-relapse demo dataset")
+```
+
+# Notes
+
+This dataset is a compact smoke-test style demonstration dataset for package
+rendering and workflow illustration. It is designed to exercise every current
+`metasurv` endpoint and plotting path in a single reproducible HTML report.

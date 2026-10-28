@@ -1,0 +1,13 @@
+citHeader("To cite metasurv in publications, use:")
+
+citEntry(
+  entry = "Manual",
+  title = "metasurv: Estimand-Aware Aggregate-Data Meta-Analysis of Survival Outcomes",
+  author = personList(person("Imad", "El-Badisy")),
+  year = "2026",
+  note = "R package version 0.1.0",
+  textVersion = paste(
+    "El-Badisy I (2026). metasurv: Estimand-Aware Aggregate-Data",
+    "Meta-Analysis of Survival Outcomes. R package version 0.1.0."
+  )
+)

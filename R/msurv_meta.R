@@ -1,0 +1,446 @@
+msurv_resolve_precision <- function(sei, vi, n) {
+  if (is.null(sei) && is.null(vi)) {
+    stop("Supply either `sei` or `vi`.", call. = FALSE)
+  }
+
+  if (!is.null(sei)) {
+    sei <- as.numeric(msurv_recycle_or_fail(sei, n, "sei"))
+  }
+
+  if (!is.null(vi)) {
+    vi <- as.numeric(msurv_recycle_or_fail(vi, n, "vi"))
+  }
+
+  if (!is.null(sei) && any(!is.finite(sei) | sei <= 0)) {
+    stop("`sei` must contain finite positive values.", call. = FALSE)
+  }
+
+  if (!is.null(vi) && any(!is.finite(vi) | vi <= 0)) {
+    stop("`vi` must contain finite positive values.", call. = FALSE)
+  }
+
+  if (is.null(vi)) {
+    vi <- sei^2
+  } else if (is.null(sei)) {
+    sei <- sqrt(vi)
+  } else {
+    if (any(abs(sei^2 - vi) > sqrt(.Machine$double.eps))) {
+      stop("`sei` and `vi` are inconsistent; `vi` must equal `sei^2`.", call. = FALSE)
+    }
+  }
+
+  list(sei = sei, vi = vi)
+}
+
+msurv_fit_fixed <- function(yi, vi, level) {
+  weights <- 1 / vi
+  estimate <- sum(weights * yi) / sum(weights)
+  se <- sqrt(1 / sum(weights))
+  crit <- stats::qnorm((1 + level) / 2)
+  ci <- c(estimate - crit * se, estimate + crit * se)
+
+  list(
+    estimate = estimate,
+    se = se,
+    ci = ci,
+    weights = weights,
+    weight_percent = 100 * weights / sum(weights),
+    ci_method = "Wald"
+  )
+}
+
+msurv_q_statistic <- function(yi, vi) {
+  k <- length(yi)
+
+  if (k <= 1L) {
+    return(list(Q = NA_real_, df = 0, p = NA_real_))
+  }
+
+  weights <- 1 / vi
+  mean_fe <- sum(weights * yi) / sum(weights)
+  q <- sum(weights * (yi - mean_fe)^2)
+
+  list(
+    Q = q,
+    df = k - 1L,
+    p = stats::pchisq(q, df = k - 1L, lower.tail = FALSE)
+  )
+}
+
+msurv_tau2_dl <- function(yi, vi) {
+  q <- msurv_q_statistic(yi, vi)
+
+  if (q$df <= 0L) {
+    return(0)
+  }
+
+  weights <- 1 / vi
+  c_val <- sum(weights) - sum(weights^2) / sum(weights)
+
+  if (c_val <= 0) {
+    return(0)
+  }
+
+  max((q$Q - q$df) / c_val, 0)
+}
+
+msurv_tau2_pm <- function(yi, vi) {
+  k <- length(yi)
+
+  if (k <= 1L) {
+    return(0)
+  }
+
+  estimating_function <- function(tau2) {
+    weights <- 1 / (vi + tau2)
+    mu <- sum(weights * yi) / sum(weights)
+    sum(weights * (yi - mu)^2) - (k - 1)
+  }
+
+  if (estimating_function(0) <= 0) {
+    return(0)
+  }
+
+  upper <- max(1, msurv_tau2_dl(yi, vi), stats::var(yi))
+  upper <- if (is.finite(upper) && upper > 0) upper else 1
+
+  while (estimating_function(upper) > 0 && upper < 1e7) {
+    upper <- upper * 2
+  }
+
+  stats::uniroot(estimating_function, c(0, upper), tol = 1e-10)$root
+}
+
+msurv_tau2_reml <- function(yi, vi) {
+  k <- length(yi)
+
+  if (k <= 1L) {
+    return(0)
+  }
+
+  objective <- function(tau2) {
+    weights <- 1 / (vi + tau2)
+    mu <- sum(weights * yi) / sum(weights)
+    0.5 * (
+      sum(log(vi + tau2)) +
+        log(sum(weights)) +
+        sum((yi - mu)^2 / (vi + tau2))
+    )
+  }
+
+  upper <- max(1, msurv_tau2_dl(yi, vi), stats::var(yi))
+  upper <- if (is.finite(upper) && upper > 0) upper else 1
+
+  repeat {
+    fit <- stats::optimize(objective, interval = c(0, upper), tol = 1e-10)
+
+    if (fit$minimum < 0.99 * upper || upper >= 1e7) {
+      return(max(fit$minimum, 0))
+    }
+
+    upper <- upper * 2
+  }
+}
+
+msurv_tau2 <- function(yi, vi, method_tau) {
+  switch(method_tau,
+    "DL" = msurv_tau2_dl(yi, vi),
+    "PM" = msurv_tau2_pm(yi, vi),
+    "REML" = msurv_tau2_reml(yi, vi)
+  )
+}
+
+msurv_fit_random <- function(yi, vi, level, method_tau, hakn, adhoc_hakn,
+                             prediction_policy) {
+  tau2 <- msurv_tau2(yi, vi, method_tau)
+  weights <- 1 / (vi + tau2)
+  estimate <- sum(weights * yi) / sum(weights)
+
+  if (hakn && length(yi) > 1L) {
+    q <- sum(weights * (yi - estimate)^2) / (length(yi) - 1L)
+    hk_se <- sqrt(q / sum(weights))
+    conventional_se <- sqrt(1 / sum(weights))
+    se <- if (adhoc_hakn) max(hk_se, conventional_se) else hk_se
+    crit <- stats::qt((1 + level) / 2, df = length(yi) - 1L)
+    ci_method <- if (adhoc_hakn && conventional_se > hk_se) {
+      "Modified Hartung-Knapp"
+    } else {
+      "Hartung-Knapp"
+    }
+  } else {
+    se <- sqrt(1 / sum(weights))
+    crit <- stats::qnorm((1 + level) / 2)
+    ci_method <- "Wald"
+  }
+
+  ci <- c(estimate - crit * se, estimate + crit * se)
+  make_prediction <- prediction_policy == "always" ||
+    (prediction_policy == "auto" && length(yi) >= 5L)
+  prediction <- NULL
+  if (make_prediction && length(yi) > 1L) {
+    if (hakn && length(yi) > 2L) {
+      pred_crit <- stats::qt((1 + level) / 2, df = length(yi) - 2L)
+      pred_method <- "HTS t"
+      pred_df <- length(yi) - 2L
+    } else if (hakn && length(yi) == 2L) {
+      pred_crit <- stats::qt((1 + level) / 2, df = length(yi) - 1L)
+      pred_method <- "Veroniki t"
+      pred_df <- length(yi) - 1L
+    } else {
+      pred_crit <- stats::qnorm((1 + level) / 2)
+      pred_method <- "Normal"
+      pred_df <- NA_real_
+    }
+
+    pred_se <- sqrt(tau2 + se^2)
+    prediction <- list(
+      interval = c(estimate - pred_crit * pred_se, estimate + pred_crit * pred_se),
+      se = pred_se,
+      method = pred_method,
+      df = pred_df
+    )
+  }
+
+  list(
+    estimate = estimate,
+    se = se,
+    ci = ci,
+    tau2 = tau2,
+    weights = weights,
+    weight_percent = 100 * weights / sum(weights),
+    ci_method = ci_method,
+    prediction = prediction
+  )
+}
+
+msurv_tau2_interval <- function(yi, vi, level) {
+  k <- length(yi)
+  if (k <= 1L) return(c(NA_real_, NA_real_))
+  df <- k - 1L
+  q_tau <- function(tau2) {
+    w <- 1 / (vi + tau2)
+    mu <- sum(w * yi) / sum(w)
+    sum(w * (yi - mu)^2)
+  }
+  solve_target <- function(target) {
+    if (q_tau(0) <= target) return(0)
+    upper <- max(1, stats::var(yi))
+    while (q_tau(upper) > target && upper < 1e12) upper <- upper * 2
+    if (q_tau(upper) > target) return(Inf)
+    stats::uniroot(function(x) q_tau(x) - target, c(0, upper), tol = 1e-10)$root
+  }
+  alpha <- 1 - level
+  c(
+    solve_target(stats::qchisq(1 - alpha / 2, df)),
+    solve_target(stats::qchisq(alpha / 2, df))
+  )
+}
+
+msurv_heterogeneity <- function(yi, vi, tau2, level) {
+  q <- msurv_q_statistic(yi, vi)
+
+  if (q$df <= 0L || !is.finite(q$Q)) {
+    return(list(
+      Q = q$Q,
+      Q_df = q$df,
+      Q_p = q$p,
+      I2 = NA_real_,
+      H2 = NA_real_,
+      tau2 = tau2,
+      tau2_ci = c(NA_real_, NA_real_),
+      I2_ci = c(NA_real_, NA_real_)
+    ))
+  }
+
+  i2 <- max((q$Q - q$df) / q$Q, 0) * 100
+  h2 <- max(q$Q / q$df, 1)
+
+  tau2_ci <- msurv_tau2_interval(yi, vi, level)
+  weights <- 1 / vi
+  typical_variance <- q$df / (sum(weights) - sum(weights^2) / sum(weights))
+  i2_ci <- 100 * tau2_ci / (tau2_ci + typical_variance)
+  list(
+    Q = q$Q,
+    Q_df = q$df,
+    Q_p = q$p,
+    I2 = i2,
+    H2 = h2,
+    tau2 = tau2,
+    tau2_ci = tau2_ci,
+    I2_ci = i2_ci,
+    interval_method = "Q-profile with typical within-study variance"
+  )
+}
+
+msurv_transform_value <- function(x, transform) {
+  switch(transform,
+    "exp" = exp(x),
+    "identity" = x
+  )
+}
+
+msurv_transform_result <- function(result, transform) {
+  if (is.null(result)) {
+    return(NULL)
+  }
+
+  list(
+    estimate = msurv_transform_value(result$estimate, transform),
+    ci = msurv_transform_value(result$ci, transform)
+  )
+}
+
+#' Generic Inverse-Variance Meta-Analysis Engine
+#'
+#' Fits fixed-effect and random-effects inverse-variance models to standardized
+#' study-level estimates.
+#'
+#' @param yi Study-level effect estimates on the analysis scale.
+#' @param sei Study-level standard errors.
+#' @param vi Study-level variances.
+#' @param study Optional study labels.
+#' @param measure Short measure code used in the fitted object metadata.
+#' @param model One of `"fixed"`, `"random"`, or `"both"`.
+#' @param method_tau Random-effects heterogeneity estimator. One of `"REML"`,
+#'   `"PM"`, or `"DL"`.
+#' @param hakn Logical; if `TRUE`, use a Hartung-Knapp interval for the
+#'   random-effects result.
+#' @param adhoc_hakn Logical; prevent Hartung-Knapp standard errors from being
+#'   smaller than the conventional random-effects standard error.
+#' @param prediction Prediction-interval policy: `"auto"` computes an interval
+#'   with at least five studies, `"always"` overrides that safeguard, and
+#'   `"never"` suppresses it.
+#' @param level Confidence level.
+#' @param analysis_scale Label for the analysis scale.
+#' @param natural_scale Label for the natural reporting scale.
+#' @param transform Natural-scale transform: `"identity"` or `"exp"`.
+#' @param subclass Additional S3 subclass for endpoint-specific wrappers.
+#' @param input_data Standardized input data stored in the fitted object.
+#' @param metadata Additional endpoint-specific metadata to store.
+#' @param notes Character vector of endpoint-specific notes.
+#' @param warnings Character vector of endpoint-specific warnings.
+#'
+#' @return A fitted `metasurv` object.
+#' @export
+msurv_meta <- function(yi,
+                       sei = NULL,
+                       vi = NULL,
+                       study = NULL,
+                       measure,
+                       model = c("random", "fixed", "both"),
+                       method_tau = c("REML", "PM", "DL"),
+                       hakn = FALSE,
+                       adhoc_hakn = TRUE,
+                       prediction = c("auto", "always", "never"),
+                       level = 0.95,
+                       analysis_scale = "raw",
+                       natural_scale = "raw",
+                       transform = c("identity", "exp"),
+                       subclass = "metasurv",
+                       input_data = NULL,
+                       metadata = list(),
+                       notes = character(),
+                       warnings = character()) {
+  model <- match.arg(model)
+  method_tau <- match.arg(method_tau)
+  transform <- match.arg(transform)
+  prediction <- match.arg(prediction)
+  msurv_assert_probability(level, "level")
+
+  yi <- as.numeric(yi)
+
+  if (any(!is.finite(yi))) {
+    stop("`yi` must contain finite numeric values.", call. = FALSE)
+  }
+
+  n <- length(yi)
+
+  if (!n) {
+    stop("`yi` must contain at least one study.", call. = FALSE)
+  }
+
+  study <- msurv_prepare_study(study, n)
+  precision <- msurv_resolve_precision(sei = sei, vi = vi, n = n)
+
+  tau2 <- msurv_tau2(yi, precision$vi, method_tau)
+  heterogeneity <- msurv_heterogeneity(yi, precision$vi, tau2, level)
+  fixed <- NULL
+  random <- NULL
+
+  if (model %in% c("fixed", "both")) {
+    fixed <- msurv_fit_fixed(yi, precision$vi, level)
+  }
+
+  if (model %in% c("random", "both")) {
+    random <- msurv_fit_random(
+      yi, precision$vi, level, method_tau, hakn, adhoc_hakn, prediction
+    )
+    if (n < 5L) {
+      small_k <- paste0(
+        "Only ", n, " studies are available. Heterogeneity is highly uncertain; ",
+        "modified Hartung-Knapp inference may be strongly conservative, and ",
+        "non-significance is not evidence of no effect."
+      )
+      warning(small_k, call. = FALSE)
+      warnings <- unique(c(warnings, small_k))
+      if (prediction == "auto") {
+        prediction_note <- paste0(
+          "The prediction interval was suppressed because fewer than five ",
+          "studies were available. Use `prediction = \"always\"` only for an ",
+          "explicit sensitivity analysis."
+        )
+        warning(prediction_note, call. = FALSE)
+        warnings <- unique(c(warnings, prediction_note))
+      }
+    }
+    if (n > 1L) {
+      weights_re <- 1 / (precision$vi + random$tau2)
+      conventional_se <- sqrt(1 / sum(weights_re))
+      hk_scale <- sum(weights_re * (yi - random$estimate)^2) / (n - 1L)
+      hk_se <- sqrt(hk_scale / sum(weights_re))
+      zcrit <- stats::qnorm((1 + level) / 2)
+      tcrit <- stats::qt((1 + level) / 2, n - 1L)
+      ses <- c(conventional_se, hk_se, max(conventional_se, hk_se))
+      crits <- c(zcrit, tcrit, tcrit)
+      significant <- abs(random$estimate) > crits * ses
+      if (length(unique(significant)) > 1L) {
+        instability <- paste0(
+          "Conclusions differ across conventional, Hartung-Knapp, and modified ",
+          "Hartung-Knapp inference. Treat the random-effects conclusion as unstable ",
+          "and inspect `metasurv_sensitivity()`."
+        )
+        warning(instability, call. = FALSE)
+        warnings <- unique(c(warnings, instability))
+      }
+    }
+  }
+
+  structure(
+    list(
+      call = match.call(),
+      data = input_data,
+      measure = measure,
+      study = study,
+      yi = yi,
+      sei = precision$sei,
+      vi = precision$vi,
+      k = n,
+      model = model,
+      method_tau = method_tau,
+      hakn = hakn,
+      adhoc_hakn = adhoc_hakn,
+      prediction_policy = prediction,
+      level = level,
+      analysis_scale = analysis_scale,
+      natural_scale = natural_scale,
+      transform = transform,
+      fixed = fixed,
+      random = random,
+      heterogeneity = heterogeneity,
+      metadata = metadata,
+      notes = notes,
+      warnings = warnings
+    ),
+    class = unique(c(subclass, "metasurv"))
+  )
+}
