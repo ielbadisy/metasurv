@@ -706,3 +706,12 @@ msurv_check_equal_metadata <- function(x,
 
   character()
 }
+
+# Deprecation path for renamed arguments: returns the old value (with a
+# warning) when the deprecated spelling was supplied, else the new value.
+msurv_deprecated_arg <- function(new, old, newname, oldname) {
+  if (is.null(old)) return(new)
+  warning(sprintf("`%s` is deprecated; use `%s` instead.", oldname, newname),
+    call. = FALSE)
+  old
+}

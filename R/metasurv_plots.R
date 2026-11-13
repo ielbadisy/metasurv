@@ -5,32 +5,6 @@ msurv_pretty_num <- function(x, digits = 2) {
   out
 }
 
-#' Forest Plot Generic
-#'
-#' Dispatches to class-specific forest plot methods.
-#'
-#' @param x Object to plot.
-#' @param ... Passed to methods.
-#'
-#' @return Invisibly returns a list describing the plotted data.
-#' @export
-forest <- function(x, ...) {
-  UseMethod("forest")
-}
-
-#' Funnel Plot Generic
-#'
-#' Dispatches to class-specific funnel plot methods.
-#'
-#' @param x Object to plot.
-#' @param ... Passed to methods.
-#'
-#' @return Invisibly returns a list describing the plotted data.
-#' @export
-funnel <- function(x, ...) {
-  UseMethod("funnel")
-}
-
 #' Forest Plot for `metasurv` Objects
 #'
 #' Draws a forest plot with base graphics: one row per study (point estimate,
@@ -371,7 +345,7 @@ forest.metasurv <- function(x,
   if (isTRUE(details)) {
     details_text <- paste0(
       "Inverse-variance weights",
-      if (!is.null(x$random)) sprintf("; tau2: %s; random-effects CI: %s", x$method_tau, x$random$ci_method) else "",
+      if (!is.null(x$random)) sprintf("; tau2: %s; random-effects CI: %s", x$methodtau, x$random$ci_method) else "",
       if (prediction) sprintf("; prediction: %s", x$random$prediction$method) else ""
     )
     graphics::text(0, y_txt, details_text, adj = c(0, 0.5), cex = cex * 0.85)

@@ -4,7 +4,7 @@ msurv_refit <- function(x, keep = seq_len(x$k), yi = x$yi[keep], vi = x$vi[keep]
                         study = x$study[keep], model = msurv_preferred_model(x)) {
   suppressWarnings(metasurv(
     yi = yi, vi = vi, study = study, measure = x$measure, model = model,
-    method_tau = x$method_tau, hakn = x$hakn, adhoc_hakn = x$adhoc_hakn,
+    methodtau = x$methodtau, hakn = x$hakn, adhochakn = x$adhochakn,
     prediction = "never", level = x$level, analysis_scale = x$analysis_scale,
     natural_scale = x$natural_scale, transform = x$transform
   ))
@@ -161,8 +161,9 @@ print.subgroup.metasurv <- function(x, digits = 3, ...) {
 #' @references Baujat B, Mahe C, Pignon JP, Hill C (2002). A graphical method
 #'   for exploring heterogeneity in meta-analyses: application to a
 #'   meta-analysis of 65 trials. Statistics in Medicine 21, 2641-2652.
+#' @rdname baujat
 #' @export
-baujat <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
+baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
                    main = NULL, style = NULL, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   if (x$k < 3L) stop("A Baujat plot requires at least three studies.", call. = FALSE)
@@ -205,8 +206,9 @@ baujat <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
 #' @references Galbraith RF (1988). A note on graphical presentation of
 #'   estimated odds ratios from several clinical trials. Statistics in
 #'   Medicine 7, 889-894.
+#' @rdname radial
 #' @export
-radial <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab = NULL,
+radial.metasurv <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab = NULL,
                    main = NULL, style = NULL, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   model <- msurv_preferred_model(x, model)
@@ -322,6 +324,7 @@ print.eggertest <- function(x, digits = 4, ...) {
 #'   missing.
 #' @param estimator `"L0"` or `"R0"`.
 #' @param maxiter Maximum number of iterations.
+#' @param ... Not used.
 #' @return An object of class `trimfill.metasurv`: `k0` (estimated number of
 #'   missing studies), its standard error `se_k0`, `side`, the refitted
 #'   `metasurv` object on the filled data (`fit`), and a logical `filled`
@@ -329,13 +332,16 @@ print.eggertest <- function(x, digits = 4, ...) {
 #' @references Duval S, Tweedie R (2000). Trim and fill: a simple
 #'   funnel-plot-based method of testing and adjusting for publication bias in
 #'   meta-analysis. Biometrics 56, 455-463.
+#' @rdname trimfill
+#' @method trimfill metasurv
 #' @export
-trimfill <- function(x, side = NULL, estimator = c("L0", "R0"), maxiter = 100) {
+trimfill.metasurv <- function(x, side = NULL, estimator = c("L0", "R0"),
+                              maxiter = 100, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   estimator <- match.arg(estimator)
   if (x$k < 3L) stop("Trim-and-fill requires at least three studies.", call. = FALSE)
   model <- msurv_preferred_model(x)
-  method <- if (model == "fixed") "FE" else x$method_tau
+  method <- if (model == "fixed") "FE" else x$methodtau
   if (is.null(side) && length(unique(x$sei)) == 1L) {
     side <- "left"
   }

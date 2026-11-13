@@ -9,11 +9,13 @@ metareg(
   mods,
   data = NULL,
   model = NULL,
-  method_tau = x$method_tau,
+  methodtau = x$methodtau,
   hakn = x$hakn,
-  adhoc_hakn = x$adhoc_hakn,
+  adhochakn = x$adhochakn,
   level = x$level,
-  btt = NULL
+  btt = NULL,
+  method_tau = NULL,
+  adhoc_hakn = NULL
 )
 }
 \arguments{
@@ -28,14 +30,17 @@ holding the variables used in \code{mods}.}
 \item{model}{\code{"random"} (mixed effects) or \code{"fixed"}. Defaults to the
 random-effects model when the fit contains one.}
 
-\item{method_tau}{Estimator of the residual heterogeneity.}
+\item{methodtau}{Estimator of the residual heterogeneity.}
 
-\item{hakn, adhoc_hakn}{Knapp-Hartung adjustment and its truncation.}
+\item{hakn, adhochakn}{Knapp-Hartung adjustment and its truncation.}
 
 \item{level}{Confidence level.}
 
 \item{btt}{Indices of the coefficients tested by the omnibus test. Default:
 all except the intercept.}
+
+\item{method_tau, adhoc_hakn}{Deprecated spellings of \code{methodtau} and
+\code{adhochakn}; still accepted with a deprecation warning.}
 }
 \value{
 An object of class \code{metareg}.
@@ -53,7 +58,7 @@ estimator of DerSimonian and Laird generalized to moderators (Raudenbush
 restricted maximum likelihood. Coefficients are weighted least-squares
 estimates with weights \code{1 / (vi + tau2)}. With \code{hakn = TRUE} the covariance
 matrix is multiplied by \verb{s2 = sum(w e^2) / (k - p)} (Knapp and Hartung
-2003), truncated below at 1 when \code{adhoc_hakn = TRUE}, and tests use the t
+2003), truncated below at 1 when \code{adhochakn = TRUE}, and tests use the t
 and F distributions on \code{k - p} degrees of freedom.
 
 Reported alongside the coefficients: the omnibus test of the moderators

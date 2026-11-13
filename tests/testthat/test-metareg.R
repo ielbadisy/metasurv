@@ -21,7 +21,7 @@ test_that("fixed-effect meta-regression is weighted least squares", {
 
 test_that("generalized DL tau2 follows its closed form", {
   z <- mr_data()
-  fit <- suppressWarnings(metasurv(yi = z$yi, vi = z$vi, measure = "Test", method_tau = "DL"))
+  fit <- suppressWarnings(metasurv(yi = z$yi, vi = z$vi, measure = "Test", methodtau = "DL"))
   mr <- metareg(fit, ~ year + grp, data = z$d)
   X <- stats::model.matrix(~ year + grp, z$d)
   W <- diag(1 / z$vi)
@@ -46,7 +46,7 @@ test_that("REML tau2 solves the restricted score equation", {
 test_that("with one moderator the Knapp-Hartung F test is the squared t test", {
   z <- mr_data()
   fit <- suppressWarnings(metasurv(yi = z$yi, vi = z$vi, measure = "Test", hakn = TRUE,
-    adhoc_hakn = FALSE))
+    adhochakn = FALSE))
   mr <- metareg(fit, ~ year, data = z$d)
   expect_identical(mr$QM$distribution, "F")
   expect_equal(mr$QM$statistic, mr$coefficients$statistic[2]^2, tolerance = 1e-10)

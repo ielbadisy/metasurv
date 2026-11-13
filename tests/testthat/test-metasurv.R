@@ -35,7 +35,7 @@ test_that("DL random-effects meta-analysis matches the closed-form tau2", {
     study = c("A", "B", "C"),
     measure = "Hazard ratio",
     model = "random",
-    method_tau = "DL",
+    methodtau = "DL",
     transform = "exp"
   )
 
@@ -52,7 +52,7 @@ test_that("Hartung-Knapp intervals use the expected t-based scaling", {
     study = LETTERS[1:4],
     measure = "Test measure",
     model = "random",
-    method_tau = "PM",
+    methodtau = "PM",
     hakn = TRUE,
     prediction = "always"
   )
@@ -75,7 +75,7 @@ test_that("random-effects prediction intervals use the stored prediction formula
     study = LETTERS[1:4],
     measure = "Test measure",
     model = "random",
-    method_tau = "PM",
+    methodtau = "PM",
     hakn = TRUE,
     prediction = "always"
   )

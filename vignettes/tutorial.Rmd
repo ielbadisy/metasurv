@@ -94,7 +94,7 @@ fit <- metahr(
   study = reported$study,
   outcome = "overall survival", experimental = "experimental",
   comparator = "comparator", adjusted = FALSE,
-  model = "both", method_tau = "REML", hakn = TRUE, prediction = "always"
+  model = "both", methodtau = "REML", hakn = TRUE, prediction = "always"
 )
 summary(fit)
 ```
@@ -315,14 +315,14 @@ poolrmst <- function(tau) {
   metarmstdiff(estimate = r$estimate, se = r$se, tau = tau,
     study = r$study, time_unit = "months", outcome = "overall survival",
     experimental = "experimental", comparator = "comparator",
-    adjusted = FALSE, method_tau = "REML", hakn = TRUE)
+    adjusted = FALSE, methodtau = "REML", hakn = TRUE)
 }
 fit_rmst12 <- poolrmst(12)
 fit_rmst36 <- poolrmst(36)
 fit_hr <- metahr(log_hr = rec_hr$estimate, se = rec_hr$se,
   study = rec_hr$study, outcome = "overall survival",
   experimental = "experimental", comparator = "comparator",
-  adjusted = FALSE, method_tau = "REML", hakn = TRUE)
+  adjusted = FALSE, methodtau = "REML", hakn = TRUE)
 summary(fit_hr)
 summary(fit_rmst12)
 summary(fit_rmst36)

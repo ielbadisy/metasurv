@@ -260,7 +260,7 @@ forest.leaveoneout.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab =
   msurv_seq_forest(x, fit, paste("Omitting", x$omitted), "Study omitted",
     sprintf("Leave-one-out: %s", fit$measure),
     footer = sprintf("Model: %s; %s", attr(x, "model"),
-      if (attr(x, "model") == "random") sprintf("tau2: %s", fit$method_tau) else "inverse variance"),
+      if (attr(x, "model") == "random") sprintf("tau2: %s", fit$methodtau) else "inverse variance"),
     backtransf = backtransf, digits = digits, full = attr(x, "full"), xlab = xlab, ...)
 }
 

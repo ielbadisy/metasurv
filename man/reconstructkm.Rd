@@ -44,6 +44,20 @@ Because \code{totevents} only acts on the last interval, the reconstructed
 total can still differ slightly from it when earlier intervals split their
 losses between events and censoring differently from the truth.
 
+\strong{Rare events.} The reconstruction recovers the events implied by the
+digitised drops, \verb{n at risk x (1 - S(t_j) / S(t_(j-1)))} rounded at each
+point, and on an exact Kaplan-Meier input it reproduces the true events
+even when survival stays above 0.99. On a rare-event curve each event moves
+survival by about \code{1 / n}, below the resolution of most digitisations (with
+70,000 patients, a survival error of 0.0001 is 7 events), so a few percent
+of the events can be missing, typically when the curve flattens between
+digitised points or is digitised short of the end of follow-up. This is a
+limit of the input, not of the algorithm: \code{totevents} can only add the
+missing events inside the last risk-table interval, and a warning reports
+the remaining difference. Digitise densely where the curve steps, out to
+the last risk-table time, and check \code{sum(ipd$status)} against the
+published events.
+
 Two departures from the published code are deliberate: when the last
 interval holds a single digitised point no censoring is placed in it (the
 original indexing wrote over the previous point), and censoring counts

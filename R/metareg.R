@@ -72,11 +72,11 @@ msurv_reml_polish <- function(yi, vi, X, start) {
 
 # Same scale-invariance device as msurv_tau2(): solve on data rescaled by the
 # mean within-study variance, then scale tau^2 back.
-msurv_tau2_x <- function(yi, vi, X, method_tau) {
+msurv_tau2_x <- function(yi, vi, X, methodtau) {
   s <- mean(vi)
   ys <- yi / sqrt(s)
   vs <- vi / s
-  s * switch(method_tau,
+  s * switch(methodtau,
     "FE" = 0,
     "DL" = msurv_tau2_dl_x(ys, vs, X),
     "PM" = msurv_tau2_pm_x(ys, vs, X),
@@ -84,11 +84,11 @@ msurv_tau2_x <- function(yi, vi, X, method_tau) {
   )
 }
 
-# Mixed-effects (or fixed-effect, method_tau = "FE") meta-regression engine.
-msurv_rma <- function(yi, vi, X, method_tau, hakn, adhoc_hakn, level, btt = NULL) {
+# Mixed-effects (or fixed-effect, methodtau = "FE") meta-regression engine.
+msurv_rma <- function(yi, vi, X, methodtau, hakn, adhochakn, level, btt = NULL) {
   k <- length(yi)
   p <- ncol(X)
-  tau2 <- msurv_tau2_x(yi, vi, X, method_tau)
+  tau2 <- msurv_tau2_x(yi, vi, X, methodtau)
   w <- 1 / (vi + tau2)
   fit <- msurv_wls(yi, X, w)
   vb <- fit$vb
@@ -96,7 +96,7 @@ msurv_rma <- function(yi, vi, X, method_tau, hakn, adhoc_hakn, level, btt = NULL
   s2 <- NA_real_
   if (hakn) {
     s2 <- fit$rss / (k - p)
-    if (adhoc_hakn) s2 <- max(1, s2)
+    if (adhochakn) s2 <- max(1, s2)
     vb <- s2 * vb
     df <- k - p
   }
@@ -139,7 +139,7 @@ msurv_rma <- function(yi, vi, X, method_tau, hakn, adhoc_hakn, level, btt = NULL
     weights = w, residuals = fit$e, fitted = drop(X %*% fit$b),
     s2 = s2, df = df, crit = crit,
     QE = QE, QE_df = k - p, QE_p = stats::pchisq(QE, k - p, lower.tail = FALSE),
-    I2 = if (method_tau == "FE") NA_real_ else 100 * tau2 / (tau2 + typical),
+    I2 = if (methodtau == "FE") NA_real_ else 100 * tau2 / (tau2 + typical),
     QM = qm
   )
 }
@@ -179,7 +179,7 @@ msurv_build_mods <- function(mods, data, k) {
 #' restricted maximum likelihood. Coefficients are weighted least-squares
 #' estimates with weights `1 / (vi + tau2)`. With `hakn = TRUE` the covariance
 #' matrix is multiplied by `s2 = sum(w e^2) / (k - p)` (Knapp and Hartung
-#' 2003), truncated below at 1 when `adhoc_hakn = TRUE`, and tests use the t
+#' 2003), truncated below at 1 when `adhochakn = TRUE`, and tests use the t
 #' and F distributions on `k - p` degrees of freedom.
 #'
 #' Reported alongside the coefficients: the omnibus test of the moderators
@@ -199,8 +199,10 @@ msurv_build_mods <- function(mods, data, k) {
 #'   holding the variables used in `mods`.
 #' @param model `"random"` (mixed effects) or `"fixed"`. Defaults to the
 #'   random-effects model when the fit contains one.
-#' @param method_tau Estimator of the residual heterogeneity.
-#' @param hakn,adhoc_hakn Knapp-Hartung adjustment and its truncation.
+#' @param methodtau Estimator of the residual heterogeneity.
+#' @param hakn,adhochakn Knapp-Hartung adjustment and its truncation.
+#' @param method_tau,adhoc_hakn Deprecated spellings of `methodtau` and
+#'   `adhochakn`; still accepted with a deprecation warning.
 #' @param level Confidence level.
 #' @param btt Indices of the coefficients tested by the omnibus test. Default:
 #'   all except the intercept.
@@ -223,12 +225,15 @@ msurv_build_mods <- function(mods, data, k) {
 #' mr
 #' @export
 metareg <- function(x, mods, data = NULL, model = NULL,
-                    method_tau = x$method_tau, hakn = x$hakn,
-                    adhoc_hakn = x$adhoc_hakn, level = x$level, btt = NULL) {
+                    methodtau = x$methodtau, hakn = x$hakn,
+                    adhochakn = x$adhochakn, level = x$level, btt = NULL,
+                    method_tau = NULL, adhoc_hakn = NULL) {
+  methodtau <- msurv_deprecated_arg(methodtau, method_tau, "methodtau", "method_tau")
+  adhochakn <- msurv_deprecated_arg(adhochakn, adhoc_hakn, "adhochakn", "adhoc_hakn")
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   model <- if (is.null(model)) (if (!is.null(x$random)) "random" else "fixed") else
     match.arg(model, c("random", "fixed"))
-  method_tau <- match.arg(method_tau, c("REML", "PM", "DL"))
+  methodtau <- match.arg(methodtau, c("REML", "PM", "DL"))
   msurv_assert_probability(level, "level")
   X <- msurv_build_mods(mods, data, x$k)
   p <- ncol(X)
@@ -237,20 +242,20 @@ metareg <- function(x, mods, data = NULL, model = NULL,
     btt <- as.integer(btt)
     if (any(btt < 1L | btt > p)) stop("`btt` must index model coefficients.", call. = FALSE)
   }
-  method_used <- if (model == "fixed") "FE" else method_tau
-  res <- msurv_rma(x$yi, x$vi, X, method_used, hakn, adhoc_hakn, level, btt)
+  method_used <- if (model == "fixed") "FE" else methodtau
+  res <- msurv_rma(x$yi, x$vi, X, method_used, hakn, adhochakn, level, btt)
 
   R2 <- NA_real_
   if (model == "random") {
     tau2_0 <- msurv_tau2_x(x$yi, x$vi, matrix(1, x$k, 1, dimnames = list(NULL, "(Intercept)")),
-      method_tau)
+      methodtau)
     if (tau2_0 > 0) R2 <- max(0, 100 * (tau2_0 - res$tau2) / tau2_0)
   }
 
   structure(c(res, list(
     call = match.call(), X = X, yi = x$yi, vi = x$vi, study = x$study, k = x$k,
-    p = p, model = model, method_tau = method_used, hakn = hakn,
-    adhoc_hakn = adhoc_hakn, level = level, R2 = R2, measure = x$measure,
+    p = p, model = model, methodtau = method_used, hakn = hakn,
+    adhochakn = adhochakn, level = level, R2 = R2, measure = x$measure,
     analysis_scale = x$analysis_scale, natural_scale = x$natural_scale,
     transform = x$transform, mods = mods
   )), class = "metareg")
@@ -262,7 +267,7 @@ print.metareg <- function(x, digits = 4, ...) {
     if (x$model == "fixed") "fixed-effect" else "mixed-effects", x$k))
   if (x$model == "random") {
     cat(sprintf("tau2 (residual, %s) = %s; I2 (residual) = %.1f%%; R2 = %s\n",
-      x$method_tau, formatC(x$tau2, format = "g", digits = digits), x$I2,
+      x$methodtau, formatC(x$tau2, format = "g", digits = digits), x$I2,
       if (is.na(x$R2)) "NA" else sprintf("%.1f%%", x$R2)))
   }
   cat(sprintf("Residual heterogeneity: QE = %.3f (df = %d), p = %s\n",

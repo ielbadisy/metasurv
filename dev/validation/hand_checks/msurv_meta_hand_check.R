@@ -34,7 +34,7 @@ fit_re <- metasurv(
   study = c("A", "B", "C"),
   measure = "Hazard ratio",
   model = "random",
-  method_tau = "DL",
+  methodtau = "DL",
   transform = "exp"
 )
 

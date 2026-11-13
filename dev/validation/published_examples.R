@@ -29,7 +29,7 @@ fit_riley <- lapply(c("OS", "DFS"), function(endpoint) {
     log_hr = dat$yi, se = dat$sei, study = paste(endpoint, dat$study),
     outcome = endpoint, experimental = "amplified MYC-N",
     comparator = "normal/low MYC-N", population = "neuroblastoma",
-    adjusted = FALSE, model = "random", method_tau = "DL", hakn = FALSE
+    adjusted = FALSE, model = "random", methodtau = "DL", hakn = FALSE
   ))
   ref <- metafor::rma.uni(dat$yi, vi = dat$vi, method = "DL")
   stopifnot(

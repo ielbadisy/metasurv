@@ -11,10 +11,11 @@ metasurv(
   study = NULL,
   measure,
   model = c("random", "fixed", "both"),
-  method_tau = c("REML", "PM", "DL"),
+  methodtau = c("REML", "PM", "DL"),
   hakn = FALSE,
-  adhoc_hakn = TRUE,
+  adhochakn = TRUE,
   prediction = c("auto", "always", "never"),
+  predictiondf = c("k-2", "k-1"),
   level = 0.95,
   analysis_scale = "raw",
   natural_scale = "raw",
@@ -23,7 +24,9 @@ metasurv(
   input_data = NULL,
   metadata = list(),
   notes = character(),
-  warnings = character()
+  warnings = character(),
+  method_tau = NULL,
+  adhoc_hakn = NULL
 )
 }
 \arguments{
@@ -39,13 +42,13 @@ metasurv(
 
 \item{model}{One of \code{"fixed"}, \code{"random"}, or \code{"both"}.}
 
-\item{method_tau}{Random-effects heterogeneity estimator. One of \code{"REML"},
+\item{methodtau}{Random-effects heterogeneity estimator. One of \code{"REML"},
 \code{"PM"}, or \code{"DL"}.}
 
 \item{hakn}{Logical; if \code{TRUE}, use a Hartung-Knapp interval for the
 random-effects result.}
 
-\item{adhoc_hakn}{Logical; prevent Hartung-Knapp standard errors from being
+\item{adhochakn}{Logical; prevent Hartung-Knapp standard errors from being
 smaller than the conventional random-effects standard error.}
 
 \item{prediction}{Prediction-interval policy: \code{"auto"} computes an interval
@@ -54,6 +57,9 @@ three studies are still needed), and \code{"never"} suppresses it. The interval
 is \verb{mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)} with the conventional
 random-effects SE (Higgins, Thompson and Spiegelhalter 2009), whether or
 not \code{hakn} is used for the confidence interval of the mean.}
+
+\item{predictiondf}{Degrees of freedom of the t quantile in the prediction
+interval: \code{"k-2"} (default) or \code{"k-1"}. See Details.}
 
 \item{level}{Confidence level.}
 
@@ -72,6 +78,10 @@ not \code{hakn} is used for the confidence interval of the mean.}
 \item{notes}{Character vector of endpoint-specific notes.}
 
 \item{warnings}{Character vector of endpoint-specific warnings.}
+
+\item{method_tau, adhoc_hakn}{Deprecated spellings of \code{methodtau} and
+\code{adhochakn}; still accepted with a deprecation warning and removed in a
+future release.}
 }
 \value{
 A fitted \code{metasurv} object.
@@ -79,4 +89,22 @@ A fitted \code{metasurv} object.
 \description{
 Fits fixed-effect and random-effects inverse-variance models to standardized
 study-level estimates.
+}
+\details{
+\strong{Prediction interval.} The default prediction interval follows Higgins,
+Thompson and Spiegelhalter (2009) and IntHout et al. (2016):
+\verb{mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)}. The \code{k - 2} degrees of freedom
+account for estimating both \code{mu} and \code{tau2}. metafor's \code{predict.rma()}
+uses a normal quantile by default and \code{t(k - 1)} when the model is fitted
+with \code{test = "t"}, which gives a slightly narrower interval; set
+\code{predictiondf = "k-1"} to reproduce the latter. The
+degrees of freedom used are stored in \code{fit$random$prediction$df}.
+}
+\references{
+Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of
+random-effects meta-analysis. Journal of the Royal Statistical Society,
+Series A 172, 137-159.
+
+IntHout J, Ioannidis JPA, Rovers MM, Goeman JJ (2016). Plea for routinely
+presenting prediction intervals in meta-analysis. BMJ Open 6, e010247.
 }

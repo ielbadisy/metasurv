@@ -68,7 +68,7 @@ test_that("the prediction interval uses the conventional SE and k - 2 df", {
   yi <- log(c(0.45, 0.91, 0.60, 1.30, 0.50, 0.85, 1.10, 0.70))
   vi <- c(0.020, 0.015, 0.035, 0.025, 0.045, 0.010, 0.030, 0.022)
   fit <- suppressWarnings(metasurv(yi = yi, vi = vi, measure = "Test",
-    model = "random", method_tau = "REML", hakn = TRUE, prediction = "always"))
+    model = "random", methodtau = "REML", hakn = TRUE, prediction = "always"))
   w <- 1 / (vi + fit$random$tau2)
   se <- sqrt(fit$random$tau2 + 1 / sum(w))
   crit <- stats::qt(0.975, df = length(yi) - 2)
