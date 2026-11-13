@@ -42,8 +42,8 @@ vi <- c(0.020, 0.015, 0.035, 0.025, 0.045, 0.010, 0.030, 0.022)
 k <- length(yi)
 fit_ms <- function(model, tau, hakn = FALSE, adhoc = FALSE) {
   metasurv(yi = yi, vi = vi, study = paste("Study", seq_len(k)),
-    measure = "Hazard ratio", model = model, method_tau = tau,
-    hakn = hakn, adhoc_hakn = adhoc, prediction = "always", transform = "exp")
+    measure = "Hazard ratio", model = model, methodtau = tau,
+    hakn = hakn, adhochakn = adhoc, prediction = "always", transform = "exp")
 }
 ```
 
@@ -112,8 +112,8 @@ yi_hom <- log(c(0.80, 0.82, 0.79, 0.81, 0.80, 0.83, 0.78, 0.80))
 results$meta <- do.call(rbind, lapply(list(het = yi, hom = yi_hom), function(y) {
   do.call(rbind, lapply(c("DL", "PM", "REML"), function(tau) {
     own <- metasurv(yi = y, vi = vi, study = paste("Study", seq_len(k)),
-      measure = "Hazard ratio", model = "random", method_tau = tau,
-      hakn = TRUE, adhoc_hakn = TRUE, prediction = "always", transform = "exp")
+      measure = "Hazard ratio", model = "random", methodtau = tau,
+      hakn = TRUE, adhochakn = TRUE, prediction = "always", transform = "exp")
     ref <- meta::metagen(TE = y, seTE = sqrt(vi), common = FALSE,
       method.tau = tau, method.random.ci = "HK", adhoc.hakn.ci = "se",
       prediction = TRUE, method.predict = "HTS", control = tight)
@@ -150,7 +150,7 @@ for (endpoint in c("OS", "DFS")) {
   r <- dat.riley2003[dat.riley2003$outcome == endpoint, ]
   own <- metahr(log_hr = r$yi, se = r$sei, study = paste(endpoint, r$study),
     outcome = endpoint, population = "neuroblastoma", adjusted = FALSE,
-    model = "random", method_tau = "DL", hakn = FALSE)
+    model = "random", methodtau = "DL", hakn = FALSE)
   ref <- metafor::rma.uni(r$yi, vi = r$vi, method = "DL")
   results$published <- rbind(results$published,
     check(paste("Riley", endpoint, "estimate"), own$random$estimate, as.numeric(ref$b)),
@@ -298,7 +298,7 @@ v6 <- runif(km, 0.01, 0.08)
 y6 <- -0.3 + 0.02 * (d6$year - 2008) + rnorm(km, 0, sqrt(v6 + 0.04))
 ms6 <- function(tau = "REML", hakn = FALSE, adhoc = FALSE, model = "random") {
   suppressWarnings(metasurv(yi = y6, vi = v6, measure = "Test", model = model,
-    method_tau = tau, hakn = hakn, adhoc_hakn = adhoc))
+    methodtau = tau, hakn = hakn, adhochakn = adhoc))
 }
 ```
 
@@ -404,7 +404,7 @@ tf <- do.call(rbind, lapply(c("REML", "DL"), function(tau) {
   do.call(rbind, lapply(c("L0", "R0"), function(est) {
     do.call(rbind, lapply(c(1, -1), function(sgn) {
       own <- trimfill(suppressWarnings(metasurv(yi = sgn * yt, vi = vt, measure = "Test",
-        method_tau = tau)), estimator = est)
+        methodtau = tau)), estimator = est)
       ref <- metafor::trimfill(metafor::rma(sgn * yt, vt, method = tau, control = tight),
         estimator = est)
       lab <- sprintf("trim-and-fill %s %s %s: ", tau, est, own$side)

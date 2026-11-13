@@ -17,17 +17,17 @@ needed to decide whether effects are scientifically compatible.
 
 ```{r}
 library(metasurv)
-data("msurv_hr_example", package = "metasurv")
+data("msurvhrexample", package = "metasurv")
 
-msurv_hr_example
+msurvhrexample
 ```
 
 ```{r}
 eshr(
-  hr = msurv_hr_example$hr,
-  lower = msurv_hr_example$lower,
-  upper = msurv_hr_example$upper,
-  study = msurv_hr_example$study,
+  hr = msurvhrexample$hr,
+  lower = msurvhrexample$lower,
+  upper = msurvhrexample$upper,
+  study = msurvhrexample$study,
   outcome = "overall survival",
   experimental = "active treatment",
   comparator = "control",

@@ -25,7 +25,7 @@ fit_diff <- metasurvdiff(
   outcome = "overall survival",
   study = c("Trial A", "Trial B", "Trial C", "Trial D", "Trial E"),
   model = "both",
-  method_tau = "PM"
+  methodtau = "PM"
 )
 
 summary(fit_diff)
@@ -51,7 +51,7 @@ fit_ratio <- metasurvratio(
   outcome = "overall survival",
   study = c("Trial A", "Trial B", "Trial C", "Trial D", "Trial E"),
   model = "random",
-  method_tau = "REML"
+  methodtau = "REML"
 )
 
 summary(fit_ratio)

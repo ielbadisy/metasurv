@@ -45,7 +45,7 @@ print.metasurv <- function(x, ...) {
   ))
 
   if (!is.null(x$random)) {
-    cat(sprintf("tau^2 (%s): %.6f\n", x$method_tau, x$random$tau2))
+    cat(sprintf("tau^2 (%s): %.6f\n", x$methodtau, x$random$tau2))
     if (!is.null(x$random$prediction)) {
       pred <- msurv_transform_value(x$random$prediction$interval, x$transform)
       cat(sprintf(
@@ -235,8 +235,8 @@ influence.metasurv <- function(model, ...) {
     keep <- seq_len(model$k) != i
     fit <- suppressWarnings(metasurv(
       yi = model$yi[keep], vi = model$vi[keep], study = model$study[keep],
-      measure = model$measure, model = selected, method_tau = model$method_tau,
-      hakn = model$hakn, adhoc_hakn = model$adhoc_hakn, level = model$level,
+      measure = model$measure, model = selected, methodtau = model$methodtau,
+      hakn = model$hakn, adhochakn = model$adhochakn, level = model$level,
       analysis_scale = model$analysis_scale, natural_scale = model$natural_scale,
       transform = model$transform
     ))

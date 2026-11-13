@@ -118,20 +118,20 @@ msurv_tau2_reml <- function(yi, vi) {
 # The iterative estimators work on data rescaled by the mean within-study
 # variance, so that their tolerances and search limits are relative rather
 # than absolute; tau^2 is then scaled back. DL is closed form and unaffected.
-msurv_tau2 <- function(yi, vi, method_tau) {
+msurv_tau2 <- function(yi, vi, methodtau) {
   s <- mean(vi)
   ys <- yi / sqrt(s)
   vs <- vi / s
-  s * switch(method_tau,
+  s * switch(methodtau,
     "DL" = msurv_tau2_dl(ys, vs),
     "PM" = msurv_tau2_pm(ys, vs),
     "REML" = msurv_tau2_reml(ys, vs)
   )
 }
 
-msurv_fit_random <- function(yi, vi, level, method_tau, hakn, adhoc_hakn,
-                             prediction_policy) {
-  tau2 <- msurv_tau2(yi, vi, method_tau)
+msurv_fit_random <- function(yi, vi, level, methodtau, hakn, adhochakn,
+                             prediction_policy, predictiondf = "k-2") {
+  tau2 <- msurv_tau2(yi, vi, methodtau)
   weights <- 1 / (vi + tau2)
   estimate <- sum(weights * yi) / sum(weights)
 
@@ -139,9 +139,9 @@ msurv_fit_random <- function(yi, vi, level, method_tau, hakn, adhoc_hakn,
     q <- sum(weights * (yi - estimate)^2) / (length(yi) - 1L)
     hk_se <- sqrt(q / sum(weights))
     conventional_se <- sqrt(1 / sum(weights))
-    se <- if (adhoc_hakn) max(hk_se, conventional_se) else hk_se
+    se <- if (adhochakn) max(hk_se, conventional_se) else hk_se
     crit <- stats::qt((1 + level) / 2, df = length(yi) - 1L)
-    ci_method <- if (adhoc_hakn && conventional_se > hk_se) {
+    ci_method <- if (adhochakn && conventional_se > hk_se) {
       "Modified Hartung-Knapp"
     } else {
       "Hartung-Knapp"
@@ -159,14 +159,15 @@ msurv_fit_random <- function(yi, vi, level, method_tau, hakn, adhoc_hakn,
   if (make_prediction && length(yi) >= 3L) {
     # Higgins, Thompson and Spiegelhalter (2009): conventional SE of the
     # pooled mean (not the Hartung-Knapp SE) and a t distribution with k - 2
-    # degrees of freedom, whatever interval is used for the mean.
-    pred_df <- length(yi) - 2L
+    # degrees of freedom, whatever interval is used for the mean. The k - 1
+    # option matches metafor's predict.rma() with test = "t".
+    pred_df <- length(yi) - if (predictiondf == "k-1") 1L else 2L
     pred_crit <- stats::qt((1 + level) / 2, df = pred_df)
     pred_se <- sqrt(tau2 + 1 / sum(weights))
     prediction <- list(
       interval = c(estimate - pred_crit * pred_se, estimate + pred_crit * pred_se),
       se = pred_se,
-      method = "Higgins-Thompson-Spiegelhalter t (k - 2 df)",
+      method = sprintf("Higgins-Thompson-Spiegelhalter t (k - %d df)", length(yi) - pred_df),
       df = pred_df
     )
   }
@@ -275,17 +276,35 @@ msurv_transform_result <- function(result, transform) {
 #' Fits fixed-effect and random-effects inverse-variance models to standardized
 #' study-level estimates.
 #'
+#' @details
+#' **Prediction interval.** The default prediction interval follows Higgins,
+#' Thompson and Spiegelhalter (2009) and IntHout et al. (2016):
+#' `mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)`. The `k - 2` degrees of freedom
+#' account for estimating both `mu` and `tau2`. metafor's `predict.rma()`
+#' uses a normal quantile by default and `t(k - 1)` when the model is fitted
+#' with `test = "t"`, which gives a slightly narrower interval; set
+#' `predictiondf = "k-1"` to reproduce the latter. The
+#' degrees of freedom used are stored in `fit$random$prediction$df`.
+#'
+#' @references
+#' Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of
+#' random-effects meta-analysis. Journal of the Royal Statistical Society,
+#' Series A 172, 137-159.
+#'
+#' IntHout J, Ioannidis JPA, Rovers MM, Goeman JJ (2016). Plea for routinely
+#' presenting prediction intervals in meta-analysis. BMJ Open 6, e010247.
+#'
 #' @param yi Study-level effect estimates on the analysis scale.
 #' @param sei Study-level standard errors.
 #' @param vi Study-level variances.
 #' @param study Optional study labels.
 #' @param measure Short measure code used in the fitted object metadata.
 #' @param model One of `"fixed"`, `"random"`, or `"both"`.
-#' @param method_tau Random-effects heterogeneity estimator. One of `"REML"`,
+#' @param methodtau Random-effects heterogeneity estimator. One of `"REML"`,
 #'   `"PM"`, or `"DL"`.
 #' @param hakn Logical; if `TRUE`, use a Hartung-Knapp interval for the
 #'   random-effects result.
-#' @param adhoc_hakn Logical; prevent Hartung-Knapp standard errors from being
+#' @param adhochakn Logical; prevent Hartung-Knapp standard errors from being
 #'   smaller than the conventional random-effects standard error.
 #' @param prediction Prediction-interval policy: `"auto"` computes an interval
 #'   with at least five studies, `"always"` overrides that safeguard (at least
@@ -293,6 +312,11 @@ msurv_transform_result <- function(result, transform) {
 #'   is `mu +/- t(k - 2) * sqrt(tau2 + SE(mu)^2)` with the conventional
 #'   random-effects SE (Higgins, Thompson and Spiegelhalter 2009), whether or
 #'   not `hakn` is used for the confidence interval of the mean.
+#' @param predictiondf Degrees of freedom of the t quantile in the prediction
+#'   interval: `"k-2"` (default) or `"k-1"`. See Details.
+#' @param method_tau,adhoc_hakn Deprecated spellings of `methodtau` and
+#'   `adhochakn`; still accepted with a deprecation warning and removed in a
+#'   future release.
 #' @param level Confidence level.
 #' @param analysis_scale Label for the analysis scale.
 #' @param natural_scale Label for the natural reporting scale.
@@ -311,10 +335,11 @@ metasurv <- function(yi,
                        study = NULL,
                        measure,
                        model = c("random", "fixed", "both"),
-                       method_tau = c("REML", "PM", "DL"),
+                       methodtau = c("REML", "PM", "DL"),
                        hakn = FALSE,
-                       adhoc_hakn = TRUE,
+                       adhochakn = TRUE,
                        prediction = c("auto", "always", "never"),
+                       predictiondf = c("k-2", "k-1"),
                        level = 0.95,
                        analysis_scale = "raw",
                        natural_scale = "raw",
@@ -323,11 +348,16 @@ metasurv <- function(yi,
                        input_data = NULL,
                        metadata = list(),
                        notes = character(),
-                       warnings = character()) {
+                       warnings = character(),
+                       method_tau = NULL,
+                       adhoc_hakn = NULL) {
+  methodtau <- msurv_deprecated_arg(methodtau, method_tau, "methodtau", "method_tau")
+  adhochakn <- msurv_deprecated_arg(adhochakn, adhoc_hakn, "adhochakn", "adhoc_hakn")
   model <- match.arg(model)
-  method_tau <- match.arg(method_tau)
+  methodtau <- match.arg(methodtau)
   transform <- match.arg(transform)
   prediction <- match.arg(prediction)
+  predictiondf <- match.arg(predictiondf)
   msurv_assert_probability(level, "level")
 
   yi <- as.numeric(yi)
@@ -347,7 +377,7 @@ metasurv <- function(yi,
 
   # A fixed-effect fit has no tau^2 of its own; heterogeneity is then summarised
   # with the DerSimonian-Laird moment estimate, so I^2 = (Q - df) / Q.
-  tau2 <- msurv_tau2(yi, precision$vi, if (model == "fixed") "DL" else method_tau)
+  tau2 <- msurv_tau2(yi, precision$vi, if (model == "fixed") "DL" else methodtau)
   heterogeneity <- msurv_heterogeneity(yi, precision$vi, tau2, level)
   fixed <- NULL
   random <- NULL
@@ -358,7 +388,8 @@ metasurv <- function(yi,
 
   if (model %in% c("random", "both")) {
     random <- msurv_fit_random(
-      yi, precision$vi, level, method_tau, hakn, adhoc_hakn, prediction
+      yi, precision$vi, level, methodtau, hakn, adhochakn, prediction,
+      predictiondf
     )
     if (n < 5L) {
       small_k <- paste0(
@@ -411,10 +442,13 @@ metasurv <- function(yi,
       vi = precision$vi,
       k = n,
       model = model,
-      method_tau = method_tau,
+      methodtau = methodtau,
+      method_tau = methodtau,
       hakn = hakn,
-      adhoc_hakn = adhoc_hakn,
+      adhochakn = adhochakn,
+      adhoc_hakn = adhochakn,
       prediction_policy = prediction,
+      predictiondf = predictiondf,
       level = level,
       analysis_scale = analysis_scale,
       natural_scale = natural_scale,

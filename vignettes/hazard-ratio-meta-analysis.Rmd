@@ -27,7 +27,7 @@ fit <- metahr(
   population = "intention-to-treat",
   adjusted = FALSE,
   model = "both",
-  method_tau = "REML",
+  methodtau = "REML",
   hakn = TRUE
 )
 

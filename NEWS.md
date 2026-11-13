@@ -1,5 +1,27 @@
 # metasurv (development version)
 
+## Book fixes (0.1.0.9001)
+
+- `forest()`, `funnel()`, `trimfill()`, `baujat()` and `radial()` no longer
+  break metafor when metasurv is attached after it: each is a generic with a
+  `.default` method that forwards other objects (for example `rma` fits) to
+  the loaded metafor or meta generic, and the metasurv methods are also
+  registered on metafor's and meta's generics, so the load order does not
+  matter. `trimfill()`, `baujat()` and `radial()` are now S3 generics.
+- Arguments `method_tau` and `adhoc_hakn` renamed to `methodtau` and
+  `adhochakn` in `metasurv()`, `metahr()`, `metarmstdiff()`,
+  `metarmstratio()`, `metasurvdiff()`, `metasurvratio()` and `metareg()`. The
+  old spellings are still accepted with a deprecation warning.
+- Example data renamed to `msurvhrexample`; `msurv_hr_example` is kept as a
+  deprecated copy.
+- New `predictiondf` argument (`"k-2"`, default, or `"k-1"`) for the
+  prediction interval; the default `t(k - 2)` convention (Higgins et al.
+  2009; IntHout et al. 2016) and its difference from metafor's `t(k - 1)` are
+  documented in `?metasurv`.
+- `reconstructkm()` documents why rare-event curves can lose a few percent of
+  events (digitisation resolution, not the algorithm), with a regression test
+  on an exact rare-event curve.
+
 - Exported functions renamed to glued lowercase: `msurv_meta()` -> `metasurv()`;
   `as_msurv_*()` -> `eshr()`, `esrmstdiff()`, `esrmstratio()`, `essurvdiff()`,
   `essurvratio()`; `metasurv_*()` -> `metahr()`, `metarmstdiff()`,
