@@ -129,156 +129,73 @@ msurv_axis_ticks <- function(xa, log_axis, min_gap = diff(xa) / 9) {
   out <- sort(out)
   list(at = log(out), labels = out)
 }
-
-# Smallest tick spacing (axis units) that keeps labels apart on a forest panel
-# of width `width` in a [0, 1] plot window.
-msurv_tick_gap <- function(xa, width, cex) {
-  lab <- 1.4 * graphics::strwidth("-0.75", cex = cex)
-  max(diff(xa) / 9, lab * diff(xa) / width)
-}
-
-# Text size that leaves the forest panel at least `minwidth` of the plot width, given the
-# total width `tot` of the text columns at size `cex`; never below 60% of `cex`.
-msurv_fit_cex <- function(tot, cex, minwidth) {
-  cex * min(1, max(0.6, (1 - minwidth) / tot))
-}
-
-# Shrink text so that one line fits in one row (one y unit) on a short device.
-msurv_fit_rows <- function(cex) {
-  h <- graphics::strheight("Mg", cex = cex)
-  if (h > 0.7) cex * 0.7 / h else cex
-}
-
-# Split a footer at `sep` into lines no wider than the plot (x in [0, 1]).
-msurv_wrap <- function(txt, cex, sep = "; ") {
-  if (is.null(txt)) return(character())
-  parts <- strsplit(txt, sep, fixed = TRUE)[[1]]
-  out <- parts[1]
-  for (p in parts[-1]) {
-    cand <- paste(out[length(out)], p, sep = sep)
-    if (graphics::strwidth(cand, cex = cex) <= 1) out[length(out)] <- cand else out <- c(out, p)
-  }
-  out
-}
-
-# Generic row-based forest drawer used by the leave-one-out, cumulative, and
-# subgroup forest plots. `rows` has columns label, estimate, lower, upper,
-# kind ("study", "pooled", "header"), size, and right-hand text columns.
-msurv_rowforest <- function(rows, right, right_labs, left_lab, log_axis, xlab,
-                            title, footer = character(), refline = NULL,
-                            col.square = NULL, col.diamond = NULL, cex = NULL,
-                            style = NULL, minwidth = 0.3) {
-  st <- msurv_style(style)
-  if (is.null(col.square)) col.square <- st$square
-  if (is.null(col.diamond)) col.diamond <- st$diamond
-  if (is.null(cex)) cex <- st$cex
-  lwd <- st$lwd
-  n <- nrow(rows)
-  y <- rev(seq_len(n))
-  y_head <- n + 1
-  op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA, family = st$family)
-  on.exit(graphics::par(op), add = TRUE)
-  graphics::plot.new()
-  graphics::plot.window(xlim = c(0, 1), ylim = c(0, 1))
-  widths <- function(cex) {
-    gap <- graphics::strwidth("MM", cex = cex)
-    c(max(graphics::strwidth(c(rows$label, left_lab), cex = cex)) + gap,
-      vapply(seq_along(right), function(j) {
-        max(graphics::strwidth(c(right[[j]], right_labs[j]), cex = cex)) + gap
-      }, numeric(1)))
-  }
-  cex <- msurv_fit_cex(sum(widths(cex)), cex, minwidth)
-  footer <- unlist(lapply(footer, msurv_wrap, cex = cex * 0.85))
-  graphics::plot.window(xlim = c(0, 1), ylim = c(-2.5 - length(footer) * 0.8, y_head + 0.6))
-  cex <- msurv_fit_rows(cex)
-  gap <- graphics::strwidth("MM", cex = cex)
-  w <- widths(cex)
-  lw <- w[1]
-  rw <- w[-1]
-  f0 <- lw + gap / 2
-  f1 <- 1 - sum(rw) - gap / 2
-  right_x <- 1 - c(rev(cumsum(rev(rw))), 0)
-
-  ok <- is.finite(rows$estimate)
-  rng <- range(c(rows$lower[ok], rows$upper[ok], 0), finite = TRUE)
-  xa <- rng + c(-1, 1) * 0.04 * diff(rng)
-  map <- function(v) f0 + (v - xa[1]) / diff(xa) * (f1 - f0)
-
-  graphics::text(0, y_head, left_lab, adj = c(0, 0.5), font = 2, cex = cex)
-  graphics::text((f0 + f1) / 2, y_head, title, font = 2, cex = cex)
-  for (j in seq_along(right)) {
-    graphics::text(right_x[j + 1] - gap / 2, y_head, right_labs[j], adj = c(1, 0.5), font = 2, cex = cex)
-  }
-  graphics::segments(0, y_head - 0.5, 1, y_head - 0.5, col = st$header, lwd = lwd)
-  bold <- ifelse(rows$kind %in% c("pooled", "header"), st$font.pooled, 1)
-  graphics::text(ifelse(rows$kind == "study", gap / 2, 0), y, rows$label, adj = c(0, 0.5),
-    cex = cex, font = bold)
-  for (j in seq_along(right)) {
-    graphics::text(right_x[j + 1] - gap / 2, y, right[[j]], adj = c(1, 0.5), cex = cex, font = bold)
-  }
-  graphics::segments(map(0), 0.4, map(0), y_head - 0.5, col = st$refline, lwd = lwd)
-  if (!is.null(refline)) {
-    graphics::segments(map(refline), 0.4, map(refline), y_head - 0.5, lty = 2, col = st$poolline, lwd = lwd)
-  }
-  for (i in which(ok)) {
-    if (rows$kind[i] == "pooled") {
-      graphics::polygon(map(c(rows$lower[i], rows$estimate[i], rows$upper[i], rows$estimate[i])),
-        y[i] + c(0, 0.35, 0, -0.35), col = col.diamond, border = st$border, lwd = lwd)
-    } else {
-      graphics::segments(map(rows$lower[i]), y[i], map(rows$upper[i]), y[i], col = st$ci, lwd = lwd)
-      graphics::points(map(rows$estimate[i]), y[i], pch = 22, bg = col.square, col = col.square,
-        cex = cex * rows$size[i])
-    }
-  }
-  tk <- msurv_axis_ticks(xa, log_axis, msurv_tick_gap(xa, f1 - f0, cex * 0.9))
-  at <- tk$at
-  ticks <- tk$labels
-  graphics::segments(f0, 0.2, f1, 0.2, lwd = lwd)
-  graphics::segments(map(at), 0.2, map(at), 0, lwd = lwd)
-  graphics::text(map(at), -0.45, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
-  graphics::text((f0 + f1) / 2, -1.25, xlab, cex = cex)
-  for (j in seq_along(footer)) {
-    graphics::text(0, -2.05 - (j - 1) * 0.8, footer[j], adj = c(0, 0.5), cex = cex * 0.85)
-  }
-  invisible(list(rows = rows, xlim = if (log_axis) exp(xa) else xa, log_axis = log_axis,
-    ticks = ticks, cex = cex, footer = footer))
-}
-
 msurv_fmt_ci <- function(est, lo, hi, log_axis, digits, format = "[%s; %s]") {
   d <- function(v) msurv_pretty_num(if (log_axis) exp(v) else v, digits)
   ifelse(is.finite(est), paste(d(est), sprintf(format, d(lo), d(hi))), "")
 }
 
-msurv_seq_forest <- function(tab, fit, labels, left_lab, title, footer, backtransf,
-                             digits, full = NULL, xlab = NULL, style = NULL, ...) {
-  style <- msurv_style(style)
+# Layout rows for the row-based forests (leave-one-out, cumulative, subgroup).
+msurv_layrows <- function(kind, est = NA_real_, lo = NA_real_, hi = NA_real_, size = 0.5, font = 1,
+                          indent = 0, fill = NA_character_, h = 1) {
+  data.frame(kind = kind, est = est, lo = lo, hi = hi, size = size, font = font, indent = indent,
+    fill = fill, h = h, stringsAsFactors = FALSE)
+}
+
+# Estimate [CI] column for layout rows; blank where there is no estimate.
+msurv_cicol <- function(lay, log_axis, digits, lab) {
+  f <- function(v) ifelse(is.finite(v), msurv_pretty_num(if (log_axis) exp(v) else v, digits), "")
+  list(type = "ci", side = "right", align = "right", lab = lab,
+    est = ifelse(lay$kind == "predict", "", f(lay$est)), lo = f(lay$lo), hi = f(lay$hi))
+}
+
+msurv_txtcol <- function(txt, lab, side = "left", align = if (side == "left") "left" else "right") {
+  list(type = "text", side = side, align = align, lab = lab, txt = txt)
+}
+
+msurv_i2 <- function(v) ifelse(is.finite(v), sprintf("%.0f%%", v), "")
+
+msurv_seq_forest <- function(tab, fit, labels, left_lab, notes, backtransf, digits, full = NULL,
+                             xlab = NULL, style = NULL, ...) {
+  st <- msurv_style(style)
   log_axis <- isTRUE(backtransf) && identical(fit$transform, "exp")
-  rows <- data.frame(label = labels, estimate = tab$estimate, lower = tab$lower,
-    upper = tab$upper, kind = "study", size = 1.2, stringsAsFactors = FALSE)
-  i2 <- ifelse(is.finite(tab$I2), sprintf("%.0f%%", tab$I2), "")
+  n <- nrow(tab)
+  lay <- msurv_layrows("study", tab$estimate, tab$lower, tab$upper, size = 0.5)
+  lab <- labels; i2 <- msurv_i2(tab$I2)
   if (!is.null(full)) {
-    rows <- rbind(rows, data.frame(label = "All studies", estimate = full$estimate,
-      lower = full$lower, upper = full$upper, kind = "pooled", size = 1))
-    i2 <- c(i2, if (is.finite(full$I2)) sprintf("%.0f%%", full$I2) else "")
+    lay <- rbind(lay, msurv_layrows("gap", h = 0.5),
+      msurv_layrows("pooled", full$estimate, full$lower, full$upper, font = st$font.pooled))
+    lab <- c(lab, "", "All studies"); i2 <- c(i2, "", msurv_i2(full$I2))
   }
-  right <- list(msurv_fmt_ci(rows$estimate, rows$lower, rows$upper, log_axis, digits,
-    style$ci.format), i2)
-  msurv_rowforest(rows, right,
-    c(sprintf("Estimate [%d%% CI]", round(100 * fit$level)), "I2"), left_lab, log_axis,
-    if (is.null(xlab)) (if (log_axis) fit$natural_scale else fit$analysis_scale) else xlab,
-    title, footer = footer, refline = if (!is.null(full)) full$estimate else NULL,
-    style = style, ...)
+  cols <- list(msurv_txtcol(lab, left_lab),
+    msurv_cicol(lay, log_axis, digits, paste(msurv_abbr(fit$measure), msurv_cilab(fit$level, st$ci.format))),
+    msurv_txtcol(i2, "I2", "right"))
+  out <- msurv_forestdraw(lay, cols, notes, log_axis,
+    xlab = if (is.null(xlab)) msurv_xlab(fit, log_axis) else xlab,
+    refline = if (!is.null(full)) full$estimate else NULL, style = st, ...)
+  rows <- data.frame(label = lab, estimate = lay$est, lower = lay$lo, upper = lay$hi, kind = lay$kind,
+    stringsAsFactors = FALSE)[lay$kind != "gap", ]
+  invisible(c(list(rows = rows, log_axis = log_axis), out[c("xlim", "ticks", "cex", "footer", "texty", "layout")]))
+}
+
+msurv_modelnote <- function(fit, model, extra = NULL) {
+  p <- if (model == "random") list(msurv_piece("Random effects"),
+    msurv_piece(paste0("tau2: ", fit$methodtau), bquote(tau^2 * ": " * .(fit$methodtau))))
+  else list(msurv_piece("Fixed effect, inverse variance"))
+  if (!is.null(extra)) p <- c(p, list(msurv_piece(extra)))
+  msurv_note(p, "; ")
 }
 
 #' Forest Plots for Leave-One-Out, Cumulative, and Subgroup Analyses
 #'
 #' Forest plots for the results of [leaveoneout()], [cumulative()], and
-#' [subgroup()]. Each row shows a pooled estimate with its confidence interval
-#' and `I2`; ratio measures are drawn on the log scale and labelled on the
-#' natural scale. The leave-one-out plot ends with the estimate from all
+#' [subgroup()], drawn by the same engine and with the same look as
+#' [forest.metasurv()]. Each row shows a pooled estimate with its confidence
+#' interval and `I2`; ratio measures are drawn on the log scale and labelled on
+#' the natural scale. The leave-one-out plot ends with the estimate from all
 #' studies, drawn as a diamond with a dashed reference line. The subgroup plot
-#' shows the studies within each subgroup, a diamond per subgroup, the overall
-#' estimate, and the test for subgroup differences.
+#' shows a header per subgroup, the studies within it (squares with area
+#' proportional to their weight), a diamond per subgroup, the overall diamond,
+#' and the test for subgroup differences under it.
 #'
 #' @param x A `leaveoneout.metasurv`, `cumulative.metasurv`, or
 #'   `subgroup.metasurv` object.
@@ -294,10 +211,13 @@ msurv_seq_forest <- function(tab, fit, labels, left_lab, title, footer, backtran
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to the drawing engine: `col.square`, `col.diamond` and
-#'   `cex` override the matching elements of `style`; `minwidth` (default 0.3)
-#'   is the smallest forest-panel width as a fraction of the plot, text being
-#'   shrunk (down to 60%) to keep it.
-#' @return Invisibly, the plotted rows and axis settings.
+#'   `cex` override the matching elements of `style`; `xlim` and `at` set the
+#'   axis (displayed scale); `label.left` and `label.right` add "Favours"
+#'   labels; `minwidth` (default 0.3) is the smallest forest-panel width as a
+#'   fraction of the plot, text being shrunk (down to 60%) to keep it.
+#' @return Invisibly, the plotted rows (`rows`, with `label` and `kind`), the
+#'   axis limits and tick labels, the text size, the note lines (`footer`) and
+#'   `layout`, one row per drawn row with its height `y`.
 #' @name forest.sequence
 NULL
 
@@ -305,10 +225,8 @@ NULL
 #' @export
 forest.leaveoneout.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL, ...) {
   fit <- attr(x, "fit")
-  msurv_seq_forest(x, fit, paste("Omitting", x$omitted), "Study omitted",
-    sprintf("Leave-one-out: %s", fit$measure),
-    footer = sprintf("Model: %s; %s", attr(x, "model"),
-      if (attr(x, "model") == "random") sprintf("tau2: %s", fit$methodtau) else "inverse variance"),
+  msurv_seq_forest(x, fit, x$omitted, "Study omitted",
+    list(msurv_modelnote(fit, attr(x, "model"), "each row omits one study")),
     backtransf = backtransf, digits = digits, full = attr(x, "full"), xlab = xlab, ...)
 }
 
@@ -316,10 +234,8 @@ forest.leaveoneout.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab =
 #' @export
 forest.cumulative.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL, ...) {
   fit <- attr(x, "fit")
-  msurv_seq_forest(x, fit, paste("+", x$added), "Study added",
-    sprintf("Cumulative meta-analysis: %s", fit$measure),
-    footer = sprintf("Model: %s; each row pools the studies up to and including that row",
-      attr(x, "model")),
+  msurv_seq_forest(x, fit, x$added, "Study added",
+    list(msurv_modelnote(fit, attr(x, "model"), "each row pools the studies up to and including that row")),
     backtransf = backtransf, digits = digits, full = NULL, xlab = xlab, ...)
 }
 
@@ -328,49 +244,58 @@ forest.cumulative.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = 
 forest.subgroup.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL,
                                      overall = TRUE, style = NULL, studies = TRUE,
                                      sortvar = NULL, ...) {
-  style <- msurv_style(style)
+  st <- msurv_style(style)
   fit <- x$fit
   log_axis <- isTRUE(backtransf) && identical(fit$transform, "exp")
   zc <- stats::qnorm((1 + fit$level) / 2)
   if (!is.null(sortvar) && length(sortvar) != fit$k) {
     stop("`sortvar` must have one value per study.", call. = FALSE)
   }
+  wt <- function(f) { w <- f[[x$model]]$weights; if (is.null(w)) 1 / f$vi else w }
+  wmax <- max(unlist(lapply(x$fits, wt)))
+  bf <- st$font.pooled
   blocks <- lapply(seq_len(nrow(x$groups)), function(g) {
-    f <- x$fits[[g]]
-    s <- x$groups[g, ]
-    w <- f[[x$model]]$weights
-    if (is.null(w)) w <- 1 / f$vi
-    o <- if (is.null(sortvar)) seq_len(f$k) else order(sortvar[x$group == s$group])
-    st <- data.frame(label = f$study, estimate = f$yi, lower = f$yi - zc * f$sei,
-      upper = f$yi + zc * f$sei, kind = "study", size = 0.6 + 2.4 * sqrt(w / max(w)),
-      i2 = "", stringsAsFactors = FALSE)[o, ]
+    f <- x$fits[[g]]; s <- x$groups[g, ]
     if (!studies) {
-      return(data.frame(label = sprintf("%s (k = %d)", s$group, f$k), estimate = s$estimate,
-        lower = s$lower, upper = s$upper, kind = "pooled", size = 1,
-        i2 = if (is.finite(s$I2)) sprintf("%.0f%%", s$I2) else "", stringsAsFactors = FALSE))
+      return(list(lay = msurv_layrows("pooled", s$estimate, s$lower, s$upper, fill = st$subtotal),
+        lab = s$group, k = as.character(f$k), i2 = msurv_i2(s$I2)))
     }
-    rbind(
-      data.frame(label = s$group, estimate = NA_real_, lower = NA_real_, upper = NA_real_,
-        kind = "header", size = 1, i2 = "", stringsAsFactors = FALSE),
-      st,
-      data.frame(label = sprintf("Subtotal (k = %d)", f$k), estimate = s$estimate,
-        lower = s$lower, upper = s$upper, kind = "pooled", size = 1,
-        i2 = if (is.finite(s$I2)) sprintf("%.0f%%", s$I2) else "", stringsAsFactors = FALSE)
-    )
+    o <- if (is.null(sortvar)) seq_len(f$k) else order(sortvar[x$group == s$group])
+    list(
+      lay = rbind(msurv_layrows("header", font = bf),
+        msurv_layrows("study", f$yi[o], (f$yi - zc * f$sei)[o], (f$yi + zc * f$sei)[o],
+          size = sqrt(wt(f)[o] / wmax), indent = 1),
+        msurv_layrows("pooled", s$estimate, s$lower, s$upper, font = bf, fill = st$subtotal),
+        msurv_layrows("gap", h = 0.5)),
+      lab = c(s$group, f$study[o], sprintf("Subtotal (k = %d)", f$k), ""),
+      k = rep("", f$k + 3), i2 = c("", rep("", f$k), msurv_i2(s$I2), ""))
   })
-  rows <- do.call(rbind, blocks)
+  lay <- do.call(rbind, lapply(blocks, `[[`, "lay"))
+  lab <- unlist(lapply(blocks, `[[`, "lab")); kk <- unlist(lapply(blocks, `[[`, "k"))
+  i2 <- unlist(lapply(blocks, `[[`, "i2"))
+  o <- msurv_row_summary(fit, x$model)
   if (overall) {
-    o <- msurv_row_summary(fit, x$model)
-    rows <- rbind(rows, data.frame(label = sprintf("Overall (k = %d)", fit$k),
-      estimate = o$estimate, lower = o$lower, upper = o$upper, kind = "pooled", size = 1,
-      i2 = if (is.finite(o$I2)) sprintf("%.0f%%", o$I2) else "", stringsAsFactors = FALSE))
+    lay <- rbind(lay, if (!studies) msurv_layrows("gap", h = 0.5),
+      msurv_layrows("pooled", o$estimate, o$lower, o$upper, font = bf))
+    lab <- c(lab, if (!studies) "", if (studies) sprintf("Overall (k = %d)", fit$k) else "Overall")
+    kk <- c(kk, if (!studies) "", as.character(fit$k)); i2 <- c(i2, if (!studies) "", msurv_i2(o$I2))
   }
-  right <- list(msurv_fmt_ci(rows$estimate, rows$lower, rows$upper, log_axis, digits,
-    style$ci.format), rows$i2)
-  footer <- sprintf("Test for subgroup differences: Q = %.2f (df = %d), p = %s",
-    x$test$Q, x$test$df, format.pval(x$test$p, digits = 3))
-  msurv_rowforest(rows, right, c(sprintf("Estimate [%d%% CI]", round(100 * fit$level)), "I2"),
-    "Study", log_axis,
-    if (is.null(xlab)) (if (log_axis) fit$natural_scale else fit$analysis_scale) else xlab,
-    sprintf("Subgroups: %s", fit$measure), footer = footer, style = style, ...)
+  if (studies && !overall) { keep <- seq_len(nrow(lay) - 1); lay <- lay[keep, ]; lab <- lab[keep]; kk <- kk[keep]; i2 <- i2[keep] }
+  cols <- c(list(msurv_txtcol(lab, if (studies) "Study" else "Subgroup")),
+    if (!studies) list(msurv_txtcol(kk, "Studies", align = "right")),
+    list(msurv_cicol(lay, log_axis, digits, paste(msurv_abbr(fit$measure), msurv_cilab(fit$level, st$ci.format))),
+      msurv_txtcol(i2, "I2", "right")))
+  test <- msurv_note(list(msurv_piece(sprintf("Q = %.2f (df = %d), %s", x$test$Q, x$test$df,
+    msurv_fmtp(x$test$p)))), prefix = "Test for subgroup differences: ")
+  notes <- c(if (overall && is.finite(o$Q)) list(msurv_hetnote(o$tau2, o$I2, o$Q, fit$k - 1, o$Q_p,
+    prefix = "Overall heterogeneity: ")), list(test))
+  out <- msurv_forestdraw(lay, cols, notes, log_axis,
+    xlab = if (is.null(xlab)) msurv_xlab(fit, log_axis) else xlab,
+    refline = if (overall) o$estimate else NULL, style = st, ...)
+  keep <- lay$kind != "gap"
+  rows <- data.frame(label = lab, estimate = lay$est, lower = lay$lo, upper = lay$hi,
+    kind = lay$kind, stringsAsFactors = FALSE)[keep, ]
+  rownames(rows) <- NULL
+  invisible(c(list(rows = rows, log_axis = log_axis, test = x$test),
+    out[c("xlim", "ticks", "cex", "footer", "texty", "layout")]))
 }

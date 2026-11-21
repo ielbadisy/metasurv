@@ -34,9 +34,10 @@
 \item{xlab}{Optional axis label.}
 
 \item{...}{Passed to the drawing engine: \code{col.square}, \code{col.diamond} and
-\code{cex} override the matching elements of \code{style}; \code{minwidth} (default 0.3)
-is the smallest forest-panel width as a fraction of the plot, text being
-shrunk (down to 60\%) to keep it.}
+\code{cex} override the matching elements of \code{style}; \code{xlim} and \code{at} set the
+axis (displayed scale); \code{label.left} and \code{label.right} add "Favours"
+labels; \code{minwidth} (default 0.3) is the smallest forest-panel width as a
+fraction of the plot, text being shrunk (down to 60\%) to keep it.}
 
 \item{overall}{For subgroups: also draw the overall estimate.}
 
@@ -51,14 +52,18 @@ short with many studies.}
 the original fit, used to order the studies within each subgroup.}
 }
 \value{
-Invisibly, the plotted rows and axis settings.
+Invisibly, the plotted rows (\code{rows}, with \code{label} and \code{kind}), the
+axis limits and tick labels, the text size, the note lines (\code{footer}) and
+\code{layout}, one row per drawn row with its height \code{y}.
 }
 \description{
 Forest plots for the results of \code{\link[=leaveoneout]{leaveoneout()}}, \code{\link[=cumulative]{cumulative()}}, and
-\code{\link[=subgroup]{subgroup()}}. Each row shows a pooled estimate with its confidence interval
-and \code{I2}; ratio measures are drawn on the log scale and labelled on the
-natural scale. The leave-one-out plot ends with the estimate from all
+\code{\link[=subgroup]{subgroup()}}, drawn by the same engine and with the same look as
+\code{\link[=forest.metasurv]{forest.metasurv()}}. Each row shows a pooled estimate with its confidence
+interval and \code{I2}; ratio measures are drawn on the log scale and labelled on
+the natural scale. The leave-one-out plot ends with the estimate from all
 studies, drawn as a diamond with a dashed reference line. The subgroup plot
-shows the studies within each subgroup, a diamond per subgroup, the overall
-estimate, and the test for subgroup differences.
+shows a header per subgroup, the studies within it (squares with area
+proportional to their weight), a diamond per subgroup, the overall diamond,
+and the test for subgroup differences under it.
 }
