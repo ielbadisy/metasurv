@@ -59,8 +59,9 @@ msurv_pretty_num <- function(x, digits = 2) {
 #' @param ... Unused; kept for compatibility.
 #'
 #' @return Invisibly, a list with the plotted study rows, pooled rows,
-#'   columns, labels, axis settings and ticks, the footer lines as drawn, and
-#'   the text size used.
+#'   columns, labels, axis settings and ticks, the footer lines as drawn, the
+#'   text size used, and `texty`, the heights (in plot units) of the tick
+#'   labels, axis label, side labels and first footer line.
 #' @export
 forest.metasurv <- function(x,
                             sortvar = NULL,
@@ -243,7 +244,7 @@ forest.metasurv <- function(x,
   y_pool <- if (n_pool) min(y_study) - 1 - seq_len(n_pool) else numeric()
   y_all <- c(y_study, y_pool)
   y_bottom <- if (n_pool) min(y_pool) else min(y_study)
-  graphics::plot.window(xlim = c(0, 1), ylim = c(y_bottom - 3.2 - 0.8 * length(foot), y_head + 1))
+  graphics::plot.window(xlim = c(0, 1), ylim = c(y_bottom - 3.7 - 0.8 * length(foot), y_head + 1))
   cex <- msurv_fit_rows(cex)
   w <- widths(cex)
   lw <- w$l
@@ -346,28 +347,29 @@ forest.metasurv <- function(x,
     }
   }
 
-  # Axis.
+  # Axis. Tick labels, axis label, side labels and footer sit 0.9 to 0.7 rows apart, so they stay
+  # clear of each other when the text is scaled to the row height on a short device.
   y_axis <- y_bottom - 0.9
   tk <- msurv_axis_ticks(xlim_a, log_axis, msurv_tick_gap(xlim_a, f1 - f0, cex * 0.9))
   at <- tk$at
   ticks <- tk$labels
   graphics::segments(f0, y_axis, f1, y_axis, lwd = lwd)
   graphics::segments(map(at), y_axis, map(at), y_axis - 0.2, lwd = lwd)
-  graphics::text(map(at), y_axis - 0.5, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
-  graphics::text((f0 + f1) / 2, y_axis - 1.2,
+  graphics::text(map(at), y_axis - 0.6, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
+  graphics::text((f0 + f1) / 2, y_axis - 1.5,
     if (is.null(xlab)) (if (log_axis) x$natural_scale else x$analysis_scale) else xlab,
     cex = cex
   )
   if (!is.null(label.left)) {
-    graphics::text(map(null_value) - gap / 2, y_axis - 1.9, label.left, adj = c(1, 0.5), cex = cex * 0.9)
+    graphics::text(map(null_value) - gap / 2, y_axis - 2.3, label.left, adj = c(1, 0.5), cex = cex * 0.9)
   }
   if (!is.null(label.right)) {
-    graphics::text(map(null_value) + gap / 2, y_axis - 1.9, label.right, adj = c(0, 0.5), cex = cex * 0.9)
+    graphics::text(map(null_value) + gap / 2, y_axis - 2.3, label.right, adj = c(0, 0.5), cex = cex * 0.9)
   }
 
   # Heterogeneity and methods, wrapped to the plot width.
   for (j in seq_along(foot)) {
-    graphics::text(0, y_axis - 2.6 - 0.8 * (j - 1), foot[j], adj = c(0, 0.5), cex = cex * 0.85)
+    graphics::text(0, y_axis - 3.1 - 0.8 * (j - 1), foot[j], adj = c(0, 0.5), cex = cex * 0.85)
   }
 
   invisible(list(
@@ -384,6 +386,7 @@ forest.metasurv <- function(x,
     details = details_text,
     footer = foot,
     ticks = ticks,
+    texty = c(ticks = y_axis - 0.6, xlab = y_axis - 1.5, sides = y_axis - 2.3, footer = y_axis - 3.1),
     cex = cex
   ))
 }

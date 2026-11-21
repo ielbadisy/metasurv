@@ -107,8 +107,9 @@ gives a cramped plot: widen it or drop columns.}
 }
 \value{
 Invisibly, a list with the plotted study rows, pooled rows,
-columns, labels, axis settings and ticks, the footer lines as drawn, and
-the text size used.
+columns, labels, axis settings and ticks, the footer lines as drawn, the
+text size used, and \code{texty}, the heights (in plot units) of the tick
+labels, axis label, side labels and first footer line.
 }
 \description{
 Draws a forest plot with base graphics: one row per study (point estimate,

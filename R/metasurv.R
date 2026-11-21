@@ -287,30 +287,31 @@ msurv_transform_result <- function(result, transform) {
 #' with `test = "t"`, which gives a slightly narrower interval; set
 #' `predictiondf = "k-1"` to reproduce the latter. The
 #' degrees of freedom used are stored in `fit$random$prediction$df`.
-#' With `hakn = TRUE` the prediction interval still uses the conventional SE
-#' of the mean unless `predictionse = "hakn"`. To match the three common
+#' With `hakn = TRUE` (the default) the prediction interval still uses the
+#' conventional SE of the mean unless `predictionse = "hakn"`. To match the three common
 #' conventions on the same fit:
 #' * metasurv default: `t(k - 2)`, conventional SE (Higgins et al. 2009).
 #' * `metafor::rma(test = "knha")` then `predict()`: `t(k - 1)`, Knapp-Hartung
-#'   SE; use `hakn = TRUE, adhochakn = FALSE, predictiondf = "k-1",
-#'   predictionse = "hakn"`.
+#'   SE; use `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+#'   (with the default `hakn = TRUE`).
 #' * `meta::metagen(method.random.ci = "HK")`: `t(k - 1)`, conventional SE; use
 #'   `predictiondf = "k-1"`.
 #'
-#' **Confidence interval of the mean.** `metasurv()`, the generic engine,
-#' defaults to `hakn = FALSE` (Wald interval, normal quantile), as
-#' `metafor::rma()` does. The endpoint wrappers [metahr()], [metarmstdiff()],
-#' [metarmstratio()], [metasurvdiff()] and [metasurvratio()] default to
-#' `hakn = TRUE` (Hartung-Knapp, t on `k - 1` df), the interval recommended
-#' for random-effects meta-analysis of few trials. In both, `adhochakn = TRUE`
+#' **Confidence interval of the mean.** `metasurv()` and the endpoint
+#' wrappers [metahr()], [metarmstdiff()], [metarmstratio()], [metasurvdiff()]
+#' and [metasurvratio()] all default to `hakn = TRUE` (Hartung-Knapp, t on
+#' `k - 1` df), the interval recommended for random-effects meta-analysis of
+#' few trials (before metasurv 0.1.0.9004, `metasurv()` defaulted to the Wald
+#' interval, `hakn = FALSE`, as `metafor::rma()` does). `adhochakn = TRUE`
 #' (the default) truncates the Hartung-Knapp variance factor below at 1
 #' (Knapp and Hartung 2003 ad hoc modification; `meta`'s
 #' `adhoc.hakn.ci = "se"`), so the interval is never narrower than the Wald
 #' one with the same `tau2`. `metafor::rma(test = "knha")` and
 #' `meta::metagen(method.random.ci = "HK")` use the untruncated factor by
-#' default; set `adhochakn = FALSE` to reproduce them. [metareg()] inherits
-#' `hakn` and `adhochakn` from the fit, so a meta-regression of a
-#' `metasurv()` fit reports Wald z tests unless `hakn = TRUE` is passed.
+#' default; set `adhochakn = FALSE` to reproduce them, and `hakn = FALSE` to
+#' reproduce `metafor::rma()` with its default `test = "z"`. [metareg()]
+#' inherits `hakn` and `adhochakn` from the fit, so by default it reports
+#' Knapp-Hartung t and F tests.
 #' The method actually used is stored in `fit$random$ci_method`.
 #'
 #' @references
@@ -333,8 +334,9 @@ msurv_transform_result <- function(result, transform) {
 #' @param model One of `"fixed"`, `"random"`, or `"both"`.
 #' @param methodtau Random-effects heterogeneity estimator. One of `"REML"`,
 #'   `"PM"`, or `"DL"`.
-#' @param hakn Logical; if `TRUE`, use a Hartung-Knapp interval for the
-#'   random-effects result.
+#' @param hakn Logical; if `TRUE` (the default since 0.1.0.9004), use a
+#'   Hartung-Knapp interval for the random-effects result; `FALSE` gives the
+#'   Wald interval.
 #' @param adhochakn Logical; prevent Hartung-Knapp standard errors from being
 #'   smaller than the conventional random-effects standard error.
 #' @param prediction Prediction-interval policy: `"auto"` computes an interval
@@ -372,7 +374,7 @@ metasurv <- function(yi,
                        measure,
                        model = c("random", "fixed", "both"),
                        methodtau = c("REML", "PM", "DL"),
-                       hakn = FALSE,
+                       hakn = TRUE,
                        adhochakn = TRUE,
                        prediction = c("auto", "always", "never"),
                        predictiondf = c("k-2", "k-1"),

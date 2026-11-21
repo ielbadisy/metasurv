@@ -80,8 +80,9 @@ positive.}
 \item{methodtau}{Random-effects heterogeneity estimator. One of \code{"REML"},
 \code{"PM"}, or \code{"DL"}.}
 
-\item{hakn}{Logical; if \code{TRUE}, use a Hartung-Knapp interval for the
-random-effects result.}
+\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.0.9004), use a
+Hartung-Knapp interval for the random-effects result; \code{FALSE} gives the
+Wald interval.}
 
 \item{adhochakn}{Logical; prevent Hartung-Knapp standard errors from being
 smaller than the conventional random-effects standard error.}
@@ -127,12 +128,13 @@ A fitted \code{metasurvratio} object.
 Fits a meta-analysis to fixed-time survival ratios.
 }
 \details{
-Unlike the generic \code{\link[=metasurv]{metasurv()}} (default \code{hakn = FALSE}, Wald
-interval), this wrapper defaults to \code{hakn = TRUE}: a Hartung-Knapp interval
-on \code{k - 1} df, with the variance factor truncated below at 1
-(\code{adhochakn = TRUE}). \code{metafor::rma(test = "knha")} and
-\code{meta::metagen(method.random.ci = "HK")} do not truncate; use
-\code{adhochakn = FALSE} to match them. The prediction interval uses \code{t(k - 2)}
-and the conventional SE by default (\code{predictiondf}, \code{predictionse}). See
-the Details of \code{\link[=metasurv]{metasurv()}}.
+Like the generic \code{\link[=metasurv]{metasurv()}}, this wrapper defaults to
+\code{hakn = TRUE}: a Hartung-Knapp interval on \code{k - 1} df, with the variance
+factor truncated below at 1 (\code{adhochakn = TRUE}).
+\code{metafor::rma(test = "knha")} and \code{meta::metagen(method.random.ci = "HK")}
+do not truncate; use \code{adhochakn = FALSE} to match them. The prediction
+interval uses \code{t(k - 2)} and the conventional SE by default (Higgins et al.
+2009); \verb{adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}
+reproduces \code{predict()} on \code{metafor::rma(test = "knha")}. See the Details of
+\code{\link[=metasurv]{metasurv()}}.
 }

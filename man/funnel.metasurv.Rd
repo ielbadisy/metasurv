@@ -33,7 +33,9 @@ example \code{c(0.90, 0.95, 0.99)}.}
 
 \item{backtransf}{Label ratio measures on the natural scale.}
 
-\item{xlab, ylab, main}{Axis labels and title.}
+\item{xlab, ylab}{Axis labels.}
+
+\item{main}{Title; \code{NULL} (default) draws none.}
 
 \item{legend}{Add a legend for the contours.}
 

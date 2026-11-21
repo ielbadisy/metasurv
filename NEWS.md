@@ -1,5 +1,32 @@
 # metasurv (development version)
 
+## Changed defaults (0.1.0.9004)
+
+- `metasurv()` now defaults to `hakn = TRUE` (was `FALSE`), so the generic engine and the
+  endpoint wrappers (`metahr()`, `metarmstdiff()`, `metarmstratio()`, `metasurvdiff()`,
+  `metasurvratio()`) give the same random-effects interval by default: Hartung-Knapp on
+  `k - 1` df with the modified factor `max(1, q)` (`adhochakn = TRUE`, unchanged). This changes
+  the default random-effects CI, its p-value and `ci_method` of `metasurv()` fits that did not
+  set `hakn`, and, through inheritance, `metareg()`, `influence()`, `leaveoneout()` and the
+  other refits of such fits (Knapp-Hartung t and F tests instead of Wald z and chi-square).
+  Point estimates, `tau2`, weights and the prediction interval are unchanged. Use
+  `hakn = FALSE` for the former Wald interval (`metafor::rma()` with `test = "z"`), and
+  `adhochakn = FALSE` to match `metafor::rma(test = "knha")`.
+- The prediction-interval default is kept (Higgins et al. 2009: `t(k - 2)`, conventional SE).
+  The help of `metasurv()` and of every wrapper now gives the call that reproduces
+  `predict()` on `metafor::rma(test = "knha")`:
+  `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`.
+
+## Plot fixes (0.1.0.9004)
+
+- `funnel()` no longer draws an automatic title (`main = NULL` by default), like `bubble()`,
+  `baujat()` and `radial()`.
+- `forest()`: the axis tick labels, axis label, "Favours" labels and footer are spaced further
+  apart, so the axis label no longer runs into the tick labels on short devices (about 3.4 in
+  for six studies). The invisible result gains `texty`, the heights of these text rows.
+- `baujat()`: when points are labelled, the axis limits leave headroom so the label of the
+  top point is no longer cut by the plot border; `xlim`/`ylim` in `...` still override.
+
 ## CI fixes (0.1.0.9003)
 
 - Bug fix: `trimfill()` counted floating-point noise in the centre (about 1e-16, platform

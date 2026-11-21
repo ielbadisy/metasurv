@@ -20,7 +20,8 @@
 #' @param pseudo Draw the pseudo confidence limits around the centre.
 #' @param studlab Label the points with the study names.
 #' @param backtransf Label ratio measures on the natural scale.
-#' @param xlab,ylab,main Axis labels and title.
+#' @param xlab,ylab Axis labels.
+#' @param main Title; `NULL` (default) draws none.
 #' @param legend Add a legend for the contours.
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
@@ -61,7 +62,7 @@ msurv_funnel <- function(x, model = NULL, filled = NULL, contours = NULL, pseudo
   graphics::plot(x$yi, x$sei, type = "n", xlim = xr, ylim = c(se_max, 0),
     xaxt = if (log_axis) "n" else "s",
     xlab = if (is.null(xlab)) (if (log_axis) x$natural_scale else x$analysis_scale) else xlab,
-    ylab = ylab, main = if (is.null(main)) sprintf("Funnel plot: %s", x$measure) else main, ...)
+    ylab = ylab, main = main, ...)
   if (log_axis) {
     tk <- msurv_axis_ticks(xr, TRUE)
     graphics::axis(1, at = tk$at, labels = format(tk$labels, trim = TRUE, drop0trailing = TRUE))

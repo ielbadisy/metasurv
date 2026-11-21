@@ -1,18 +1,5 @@
 # Book pass 6 (Ch 16) fixes.
 
-ipd6 <- function() {
-  set.seed(6)
-  d <- do.call(rbind, lapply(1:6, function(j) {
-    n <- 40
-    data.frame(study = paste("S", j), arm = rep(c("trt", "ctl"), each = n),
-      time = rexp(2 * n, 0.25 + 0.05 * j), status = rbinom(2 * n, 1, 0.8))
-  }))
-  # Study 6: no event before 3 in the treatment arm, so its RMST(3) = 3 and S(3) = 1 with SE 0.
-  s6 <- d$study == "S 6" & d$arm == "trt"
-  d$time[s6] <- 3.5 + d$time[s6]
-  d
-}
-
 test_that("an arm SE of 0 is accepted and matches metafor on the log ratio", {
   skip_if_not_installed("metafor"); skip_if_not_installed("metadat")
   rd <- ipdcontrast(ipd6(), "rmstdiff", experimental = "trt", tau = 3)
@@ -94,8 +81,8 @@ test_that("predictionse = 'hakn' reproduces metafor's knha prediction interval",
   se0 <- sqrt(f0$random$tau2 + 1 / sum(f0$random$weights))
   expect_equal(f0$random$prediction$interval,
     f0$random$estimate + c(-1, 1) * qt(0.975, f0$k - 2) * se0)
-  expect_equal(metasurv(yi = d$yi, vi = d$vi, measure = "log RR", predictionse = "hakn")$random$prediction,
-    metasurv(yi = d$yi, vi = d$vi, measure = "log RR")$random$prediction)
+  ms <- function(...) metasurv(yi = d$yi, vi = d$vi, measure = "log RR", hakn = FALSE, ...)
+  expect_equal(ms(predictionse = "hakn")$random$prediction, ms()$random$prediction)
 })
 
 test_that("bubble() labels the y axis with the measure and draws no title by default", {
