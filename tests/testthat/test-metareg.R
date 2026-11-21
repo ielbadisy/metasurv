@@ -28,7 +28,8 @@ test_that("generalized DL tau2 follows its closed form", {
   P <- W - W %*% X %*% solve(t(X) %*% W %*% X) %*% t(X) %*% W
   qe <- drop(t(z$yi) %*% P %*% z$yi)
   expect_equal(mr$QE, qe, tolerance = 1e-8)
-  expect_equal(mr$tau2, max(0, (qe - (12 - 4)) / sum(diag(P))), tolerance = 1e-8)
+  # tau2 = (QE - df) / tr(P) magnifies QE rounding by QE / (QE - df), so plug in the fitted QE
+  expect_equal(mr$tau2, max(0, (mr$QE - (12 - 4)) / sum(diag(P))), tolerance = 1e-8)
 })
 
 test_that("REML tau2 solves the restricted score equation", {
