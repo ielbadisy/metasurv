@@ -34,6 +34,7 @@ metahr(
   adhochakn = TRUE,
   prediction = c("auto", "always", "never"),
   predictiondf = c("k-2", "k-1"),
+  predictionse = c("conventional", "hakn"),
   level = 0.95,
   ci_level = 0.95,
   allow_incompatible = FALSE,
@@ -100,6 +101,12 @@ not \code{hakn} is used for the confidence interval of the mean.}
 \item{predictiondf}{Degrees of freedom of the t quantile in the prediction
 interval: \code{"k-2"} (default) or \code{"k-1"}. See Details.}
 
+\item{predictionse}{Standard error of the mean used in the prediction
+interval: \code{"conventional"} (default), \code{sqrt(1 / sum(w))}, or \code{"hakn"},
+the SE used for the confidence interval of the mean (the Hartung-Knapp SE,
+truncated when \code{adhochakn = TRUE}; identical to the conventional SE when
+\code{hakn = FALSE}). See Details.}
+
 \item{level}{Confidence level for the pooled intervals.}
 
 \item{ci_level}{Confidence level of the published study-level
@@ -122,4 +129,14 @@ A fitted \code{metahr} object.
 }
 \description{
 Fits a survival-native meta-analysis to published hazard-ratio summaries.
+}
+\details{
+Unlike the generic \code{\link[=metasurv]{metasurv()}} (default \code{hakn = FALSE}, Wald
+interval), this wrapper defaults to \code{hakn = TRUE}: a Hartung-Knapp interval
+on \code{k - 1} df, with the variance factor truncated below at 1
+(\code{adhochakn = TRUE}). \code{metafor::rma(test = "knha")} and
+\code{meta::metagen(method.random.ci = "HK")} do not truncate; use
+\code{adhochakn = FALSE} to match them. The prediction interval uses \code{t(k - 2)}
+and the conventional SE by default (\code{predictiondf}, \code{predictionse}). See
+the Details of \code{\link[=metasurv]{metasurv()}}.
 }

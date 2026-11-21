@@ -14,6 +14,8 @@
   ylab = NULL,
   main = NULL,
   style = NULL,
+  overlap = FALSE,
+  cex.studlab = 0.7,
   ...
 )
 
@@ -26,12 +28,18 @@ radial(x, ...)
 
 \item{model}{Model to use; defaults to random effects when available.}
 
-\item{studlab}{Label the points with the study names.}
+\item{studlab}{Which points to label, as in \code{\link[=baujat]{baujat()}}: \code{TRUE}, \code{FALSE}, a
+logical vector, study names, or a single integer \code{n} for the \code{n} studies
+farthest from the pooled line.}
 
-\item{xlab, ylab, main}{Axis labels and title.}
+\item{xlab, ylab}{Axis labels.}
+
+\item{main}{Title; \code{NULL} (default) draws none.}
 
 \item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
 \code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
+
+\item{overlap, cex.studlab}{Label overlap control and size, as in \code{\link[=baujat]{baujat()}}.}
 
 \item{...}{Passed to \code{\link[graphics:plot.default]{graphics::plot()}}.}
 }

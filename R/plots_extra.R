@@ -104,11 +104,17 @@ msurv_funnel <- function(x, model = NULL, filled = NULL, contours = NULL, pseudo
 # round natural-scale values, thinned so that labels do not overlap.
 msurv_axis_ticks <- function(xa, log_axis, min_gap = diff(xa) / 9) {
   if (!log_axis) {
-    at <- pretty(xa, n = 5)
-    at <- at[at >= xa[1] & at <= xa[2]]
+    # Fewer, wider-spaced ticks when the panel is narrow, so that labels never run together.
+    for (n in 5:1) {
+      at <- pretty(xa, n = n)
+      at <- at[at >= xa[1] - 1e-9 * diff(xa) & at <= xa[2] + 1e-9 * diff(xa)]
+      if (length(at) < 3L || min(diff(at)) >= min_gap) break
+    }
     return(list(at = at, labels = at))
   }
-  cand <- c(0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4, 5, 10, 20, 50, 100)
+  # Candidates from coarse to fine: the greedy thinning below keeps the coarser ones first.
+  cand <- c(1, 0.1, 10, 0.01, 100, 0.5, 2, 0.2, 5, 0.05, 20, 0.02, 50, 0.25, 4, 0.8, 1.25,
+    0.75, 1.5, 0.6, 1.2, 0.9, 1.1, 0.7, 0.4, 3, 0.3)
   ticks <- cand[log(cand) >= xa[1] & log(cand) <= xa[2]]
   if (length(ticks) < 3L) {
     ticks <- signif(exp(pretty(xa, n = 4)), 2)
@@ -126,8 +132,32 @@ msurv_axis_ticks <- function(xa, log_axis, min_gap = diff(xa) / 9) {
 # Smallest tick spacing (axis units) that keeps labels apart on a forest panel
 # of width `width` in a [0, 1] plot window.
 msurv_tick_gap <- function(xa, width, cex) {
-  lab <- 1.5 * graphics::strwidth("0.75", cex = cex)
+  lab <- 1.4 * graphics::strwidth("-0.75", cex = cex)
   max(diff(xa) / 9, lab * diff(xa) / width)
+}
+
+# Text size that leaves the forest panel at least `minwidth` of the plot width, given the
+# total width `tot` of the text columns at size `cex`; never below 60% of `cex`.
+msurv_fit_cex <- function(tot, cex, minwidth) {
+  cex * min(1, max(0.6, (1 - minwidth) / tot))
+}
+
+# Shrink text so that one line fits in one row (one y unit) on a short device.
+msurv_fit_rows <- function(cex) {
+  h <- graphics::strheight("Mg", cex = cex)
+  if (h > 0.7) cex * 0.7 / h else cex
+}
+
+# Split a footer at `sep` into lines no wider than the plot (x in [0, 1]).
+msurv_wrap <- function(txt, cex, sep = "; ") {
+  if (is.null(txt)) return(character())
+  parts <- strsplit(txt, sep, fixed = TRUE)[[1]]
+  out <- parts[1]
+  for (p in parts[-1]) {
+    cand <- paste(out[length(out)], p, sep = sep)
+    if (graphics::strwidth(cand, cex = cex) <= 1) out[length(out)] <- cand else out <- c(out, p)
+  }
+  out
 }
 
 # Generic row-based forest drawer used by the leave-one-out, cumulative, and
@@ -136,7 +166,7 @@ msurv_tick_gap <- function(xa, width, cex) {
 msurv_rowforest <- function(rows, right, right_labs, left_lab, log_axis, xlab,
                             title, footer = character(), refline = NULL,
                             col.square = NULL, col.diamond = NULL, cex = NULL,
-                            style = NULL) {
+                            style = NULL, minwidth = 0.3) {
   st <- msurv_style(style)
   if (is.null(col.square)) col.square <- st$square
   if (is.null(col.diamond)) col.diamond <- st$diamond
@@ -145,16 +175,25 @@ msurv_rowforest <- function(rows, right, right_labs, left_lab, log_axis, xlab,
   n <- nrow(rows)
   y <- rev(seq_len(n))
   y_head <- n + 1
-  ylim <- c(-2.2 - length(footer) * 0.8, y_head + 0.6)
   op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA, family = st$family)
   on.exit(graphics::par(op), add = TRUE)
   graphics::plot.new()
-  graphics::plot.window(xlim = c(0, 1), ylim = ylim)
+  graphics::plot.window(xlim = c(0, 1), ylim = c(0, 1))
+  widths <- function(cex) {
+    gap <- graphics::strwidth("MM", cex = cex)
+    c(max(graphics::strwidth(c(rows$label, left_lab), cex = cex)) + gap,
+      vapply(seq_along(right), function(j) {
+        max(graphics::strwidth(c(right[[j]], right_labs[j]), cex = cex)) + gap
+      }, numeric(1)))
+  }
+  cex <- msurv_fit_cex(sum(widths(cex)), cex, minwidth)
+  footer <- unlist(lapply(footer, msurv_wrap, cex = cex * 0.85))
+  graphics::plot.window(xlim = c(0, 1), ylim = c(-2.5 - length(footer) * 0.8, y_head + 0.6))
+  cex <- msurv_fit_rows(cex)
   gap <- graphics::strwidth("MM", cex = cex)
-  lw <- max(graphics::strwidth(c(rows$label, left_lab), cex = cex)) + gap
-  rw <- vapply(seq_along(right), function(j) {
-    max(graphics::strwidth(c(right[[j]], right_labs[j]), cex = cex)) + gap
-  }, numeric(1))
+  w <- widths(cex)
+  lw <- w[1]
+  rw <- w[-1]
   f0 <- lw + gap / 2
   f1 <- 1 - sum(rw) - gap / 2
   right_x <- 1 - c(rev(cumsum(rev(rw))), 0)
@@ -195,12 +234,13 @@ msurv_rowforest <- function(rows, right, right_labs, left_lab, log_axis, xlab,
   ticks <- tk$labels
   graphics::segments(f0, 0.2, f1, 0.2, lwd = lwd)
   graphics::segments(map(at), 0.2, map(at), 0, lwd = lwd)
-  graphics::text(map(at), -0.3, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
-  graphics::text((f0 + f1) / 2, -1, xlab, cex = cex)
+  graphics::text(map(at), -0.45, format(ticks, trim = TRUE, drop0trailing = TRUE), cex = cex * 0.9)
+  graphics::text((f0 + f1) / 2, -1.25, xlab, cex = cex)
   for (j in seq_along(footer)) {
-    graphics::text(0, -1.8 - (j - 1) * 0.8, footer[j], adj = c(0, 0.5), cex = cex * 0.85)
+    graphics::text(0, -2.05 - (j - 1) * 0.8, footer[j], adj = c(0, 0.5), cex = cex * 0.85)
   }
-  invisible(list(rows = rows, xlim = if (log_axis) exp(xa) else xa, log_axis = log_axis))
+  invisible(list(rows = rows, xlim = if (log_axis) exp(xa) else xa, log_axis = log_axis,
+    ticks = ticks, cex = cex, footer = footer))
 }
 
 msurv_fmt_ci <- function(est, lo, hi, log_axis, digits, format = "[%s; %s]") {
@@ -245,10 +285,17 @@ msurv_seq_forest <- function(tab, fit, labels, left_lab, title, footer, backtran
 #' @param digits Digits for estimates and intervals.
 #' @param xlab Optional axis label.
 #' @param overall For subgroups: also draw the overall estimate.
+#' @param studies For subgroups: draw the study rows. `FALSE` keeps only the
+#'   subgroup and overall diamonds (one row per subgroup), which keeps the plot
+#'   short with many studies.
+#' @param sortvar For subgroups: optional vector with one value per study of
+#'   the original fit, used to order the studies within each subgroup.
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
-#' @param ... Passed to the drawing engine (`col.square`, `col.diamond`,
-#'   `cex`), which override the matching elements of `style`.
+#' @param ... Passed to the drawing engine: `col.square`, `col.diamond` and
+#'   `cex` override the matching elements of `style`; `minwidth` (default 0.3)
+#'   is the smallest forest-panel width as a fraction of the plot, text being
+#'   shrunk (down to 60%) to keep it.
 #' @return Invisibly, the plotted rows and axis settings.
 #' @name forest.sequence
 NULL
@@ -278,22 +325,33 @@ forest.cumulative.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = 
 #' @rdname forest.sequence
 #' @export
 forest.subgroup.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL,
-                                     overall = TRUE, style = NULL, ...) {
+                                     overall = TRUE, style = NULL, studies = TRUE,
+                                     sortvar = NULL, ...) {
   style <- msurv_style(style)
   fit <- x$fit
   log_axis <- isTRUE(backtransf) && identical(fit$transform, "exp")
   zc <- stats::qnorm((1 + fit$level) / 2)
+  if (!is.null(sortvar) && length(sortvar) != fit$k) {
+    stop("`sortvar` must have one value per study.", call. = FALSE)
+  }
   blocks <- lapply(seq_len(nrow(x$groups)), function(g) {
     f <- x$fits[[g]]
     s <- x$groups[g, ]
     w <- f[[x$model]]$weights
     if (is.null(w)) w <- 1 / f$vi
+    o <- if (is.null(sortvar)) seq_len(f$k) else order(sortvar[x$group == s$group])
+    st <- data.frame(label = f$study, estimate = f$yi, lower = f$yi - zc * f$sei,
+      upper = f$yi + zc * f$sei, kind = "study", size = 0.6 + 2.4 * sqrt(w / max(w)),
+      i2 = "", stringsAsFactors = FALSE)[o, ]
+    if (!studies) {
+      return(data.frame(label = sprintf("%s (k = %d)", s$group, f$k), estimate = s$estimate,
+        lower = s$lower, upper = s$upper, kind = "pooled", size = 1,
+        i2 = if (is.finite(s$I2)) sprintf("%.0f%%", s$I2) else "", stringsAsFactors = FALSE))
+    }
     rbind(
       data.frame(label = s$group, estimate = NA_real_, lower = NA_real_, upper = NA_real_,
         kind = "header", size = 1, i2 = "", stringsAsFactors = FALSE),
-      data.frame(label = f$study, estimate = f$yi, lower = f$yi - zc * f$sei,
-        upper = f$yi + zc * f$sei, kind = "study", size = 0.6 + 2.4 * sqrt(w / max(w)),
-        i2 = "", stringsAsFactors = FALSE),
+      st,
       data.frame(label = sprintf("Subtotal (k = %d)", f$k), estimate = s$estimate,
         lower = s$lower, upper = s$upper, kind = "pooled", size = 1,
         i2 = if (is.finite(s$I2)) sprintf("%.0f%%", s$I2) else "", stringsAsFactors = FALSE)

@@ -542,8 +542,11 @@ msurv_resolve_arm_contrast <- function(estimate, se,
   se_e <- as.numeric(msurv_recycle_or_fail(experimental_se, n, "experimental_se"))
   se_c <- as.numeric(msurv_recycle_or_fail(comparator_se, n, "comparator_se"))
   cov_ec <- as.numeric(msurv_recycle_or_fail(covariance, n, "covariance"))
-  if (any(!is.finite(c(e, control, se_e, se_c, cov_ec))) || any(se_e <= 0) || any(se_c <= 0)) {
-    stop("Arm estimates, SEs, and covariance must be finite; arm SEs must be positive.", call. = FALSE)
+  # An arm SE of 0 is legitimate (no events before tau or t: RMST = tau, S(t) = 1); only the
+  # contrast variance below must be positive.
+  if (any(!is.finite(c(e, control, se_e, se_c, cov_ec))) || any(se_e < 0) || any(se_c < 0)) {
+    stop("Arm estimates, SEs, and covariance must be finite; arm SEs must be non-negative.",
+      call. = FALSE)
   }
   if (ratio && any(e <= 0 | control <= 0)) {
     stop("Arm estimates must be positive for a ratio contrast.", call. = FALSE)
@@ -560,7 +563,9 @@ msurv_resolve_arm_contrast <- function(estimate, se,
     se_e^2 + se_c^2 - 2 * cov_ec
   }
   if (any(!is.finite(variance) | variance <= 0)) {
-    stop("The arm-level inputs imply a non-positive contrast variance.", call. = FALSE)
+    stop(sprintf("Rows %s: the arm-level inputs imply a non-positive contrast variance ",
+      paste(which(!is.finite(variance) | variance <= 0), collapse = ", ")),
+      "(for example both arm SEs are 0).", call. = FALSE)
   }
   list(
     estimate = if (ratio) e / control else e - control,

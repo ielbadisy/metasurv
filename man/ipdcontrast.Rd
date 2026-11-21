@@ -13,7 +13,8 @@ ipdcontrast(
   time = "time",
   status = "status",
   arm = "arm",
-  study = "study"
+  study = "study",
+  nonconverged = c("keep", "logrank")
 )
 }
 \arguments{
@@ -32,13 +33,23 @@ common choice.}
 \item{t}{Time point for \code{"survdiff"}.}
 
 \item{time, status, arm, study}{Column names in \code{data}.}
+
+\item{nonconverged}{For \code{"hr"}: what to do with a study whose Cox fit does
+not converge (typically all events in one arm, so the log HR runs off to
+infinity with a huge SE). \code{"keep"} (default) returns the Cox estimate as
+is; \code{"logrank"} replaces it by the Peto log-rank estimate
+\verb{log HR = (O - E) / V}, \code{SE = 1 / sqrt(V)} from \code{\link[survival:survdiff]{survival::survdiff()}},
+the same as \code{metahr(oe = , v = )}. Either way the study is flagged in the
+\code{converged} column and a warning names it.}
 }
 \value{
 A data frame with \code{study}, \code{estimate}, \code{se}, and the arm-level
 estimates when relevant (\code{experimental_estimate}, \code{comparator_estimate},
 \code{experimental_se}, \code{comparator_se}). For \code{"hr"}, \code{estimate} is the log
 hazard ratio and \code{se} its standard error, as taken by
-\code{metahr(log_hr = , se = )}; the column \code{hr} gives the hazard ratio.
+\code{metahr(log_hr = , se = )}; the column \code{hr} gives the hazard ratio,
+\code{converged} is \code{FALSE} when the Cox fit did not converge, and \code{method} is
+\code{"cox"} or \code{"logrank"} (the estimator used for that row).
 }
 \description{
 Computes one treatment contrast per study from individual or reconstructed

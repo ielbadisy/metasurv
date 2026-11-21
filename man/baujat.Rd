@@ -14,6 +14,8 @@
   ylab = NULL,
   main = NULL,
   style = NULL,
+  overlap = FALSE,
+  cex.studlab = 0.7,
   ...
 )
 
@@ -26,17 +28,29 @@ baujat(x, ...)
 
 \item{model}{Model to use; defaults to random effects when available.}
 
-\item{studlab}{Label the points with the study names.}
+\item{studlab}{Which points to label: \code{TRUE} (all), \code{FALSE} (none), a
+logical vector with one value per study, a character vector of study
+names, or a single integer \code{n} for the \code{n} studies farthest from the
+origin (largest scaled contribution plus influence).}
 
-\item{xlab, ylab, main}{Axis labels and title.}
+\item{xlab, ylab}{Axis labels.}
+
+\item{main}{Title; \code{NULL} (default) draws none.}
 
 \item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
 \code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
 
+\item{overlap}{If \code{FALSE} (default), a label that would overlap one already
+drawn is skipped; labels are drawn from the most to the least extreme
+study. \code{TRUE} draws every requested label.}
+
+\item{cex.studlab}{Size of the study labels.}
+
 \item{...}{Passed to \code{\link[graphics:plot.default]{graphics::plot()}}.}
 }
 \value{
-Invisibly, a data frame with the two coordinates per study.
+Invisibly, a data frame with the two coordinates per study and
+\code{labelled}, whether the study label was drawn.
 }
 \description{
 Plots each study's contribution to heterogeneity against its influence on

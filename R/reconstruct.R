@@ -341,12 +341,21 @@ msurv_clean_km <- function(time, surv, trisk) {
 #'   common choice.
 #' @param t Time point for `"survdiff"`.
 #' @param time,status,arm,study Column names in `data`.
+#' @param nonconverged For `"hr"`: what to do with a study whose Cox fit does
+#'   not converge (typically all events in one arm, so the log HR runs off to
+#'   infinity with a huge SE). `"keep"` (default) returns the Cox estimate as
+#'   is; `"logrank"` replaces it by the Peto log-rank estimate
+#'   `log HR = (O - E) / V`, `SE = 1 / sqrt(V)` from [survival::survdiff()],
+#'   the same as `metahr(oe = , v = )`. Either way the study is flagged in the
+#'   `converged` column and a warning names it.
 #'
 #' @return A data frame with `study`, `estimate`, `se`, and the arm-level
 #'   estimates when relevant (`experimental_estimate`, `comparator_estimate`,
 #'   `experimental_se`, `comparator_se`). For `"hr"`, `estimate` is the log
 #'   hazard ratio and `se` its standard error, as taken by
-#'   `metahr(log_hr = , se = )`; the column `hr` gives the hazard ratio.
+#'   `metahr(log_hr = , se = )`; the column `hr` gives the hazard ratio,
+#'   `converged` is `FALSE` when the Cox fit did not converge, and `method` is
+#'   `"cox"` or `"logrank"` (the estimator used for that row).
 #'
 #' @examples
 #' set.seed(1)
@@ -361,8 +370,9 @@ msurv_clean_km <- function(time, surv, trisk) {
 ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
                         experimental, tau = NULL, t = NULL,
                         time = "time", status = "status", arm = "arm",
-                        study = "study") {
+                        study = "study", nonconverged = c("keep", "logrank")) {
   measure <- match.arg(measure)
+  nonconverged <- match.arg(nonconverged)
   if (missing(experimental) || length(experimental) != 1L) {
     stop("`experimental` must name the experimental arm.", call. = FALSE)
   }
@@ -403,11 +413,25 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
     tt <- dj[[time]]
     ss <- dj[[status]]
     if (measure == "hr") {
-      fit <- survival::coxph(survival::Surv(tt, ss) ~ as.integer(trt),
-        ties = "efron")
+      # coxph only warns when the partial likelihood has no finite maximum; turn
+      # that warning into a per-study flag.
+      ok <- TRUE
+      fit <- withCallingHandlers(
+        survival::coxph(survival::Surv(tt, ss) ~ as.integer(trt), ties = "efron"),
+        warning = function(w) {ok <<- FALSE; invokeRestart("muffleWarning")})
       b <- unname(stats::coef(fit))
-      return(data.frame(study = studies[j], estimate = b,
-        se = sqrt(unname(fit$var[1, 1])), hr = exp(b)))
+      se <- sqrt(unname(fit$var[1, 1]))
+      ok <- ok && is.finite(b) && is.finite(se)
+      how <- "cox"
+      if (!ok && nonconverged == "logrank") {
+        lr <- survival::survdiff(survival::Surv(tt, ss) ~ as.integer(trt))
+        v <- lr$var[2, 2]
+        b <- (lr$obs[2] - lr$exp[2]) / v
+        se <- 1 / sqrt(v)
+        how <- "logrank"
+      }
+      return(data.frame(study = studies[j], estimate = b, se = se, hr = exp(b),
+        converged = ok, method = how))
     }
     fe <- if (measure == "rmstdiff") {
       msurv_km_rmst(tt[trt], ss[trt], tau[j])
@@ -432,6 +456,12 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
       experimental_se = fe$se, comparator_se = fc$se)
   })
   out <- do.call(rbind, rows)
+  if (measure == "hr" && !all(out$converged)) {
+    warning("Cox fit did not converge for ", paste(out$study[!out$converged], collapse = ", "),
+      " (all events in one arm or too few events); ",
+      if (nonconverged == "keep") "the estimate is unreliable, see `nonconverged = \"logrank\"`."
+      else "the log-rank (O - E) / V estimate is used instead.", call. = FALSE)
+  }
   if (measure == "rmstdiff") out$tau <- tau
   if (measure == "survdiff") out$time <- t
   attr(out, "measure") <- measure

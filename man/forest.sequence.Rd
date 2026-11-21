@@ -18,6 +18,8 @@
   xlab = NULL,
   overall = TRUE,
   style = NULL,
+  studies = TRUE,
+  sortvar = NULL,
   ...
 )
 }
@@ -31,13 +33,22 @@
 
 \item{xlab}{Optional axis label.}
 
-\item{...}{Passed to the drawing engine (\code{col.square}, \code{col.diamond},
-\code{cex}), which override the matching elements of \code{style}.}
+\item{...}{Passed to the drawing engine: \code{col.square}, \code{col.diamond} and
+\code{cex} override the matching elements of \code{style}; \code{minwidth} (default 0.3)
+is the smallest forest-panel width as a fraction of the plot, text being
+shrunk (down to 60\%) to keep it.}
 
 \item{overall}{For subgroups: also draw the overall estimate.}
 
 \item{style}{A \code{\link[=msurvstyle]{msurvstyle()}} object or a theme name; defaults to
 \code{getOption("metasurv.style")}, then to \code{msurvstyle()}.}
+
+\item{studies}{For subgroups: draw the study rows. \code{FALSE} keeps only the
+subgroup and overall diamonds (one row per subgroup), which keeps the plot
+short with many studies.}
+
+\item{sortvar}{For subgroups: optional vector with one value per study of
+the original fit, used to order the studies within each subgroup.}
 }
 \value{
 Invisibly, the plotted rows and axis settings.

@@ -1,5 +1,43 @@
 # metasurv (development version)
 
+## Book fixes (0.1.0.9002)
+
+- `metarmstratio()`, `metasurvratio()` (and `esrmstratio()`, `essurvratio()`,
+  `metarmstdiff()`, `metasurvdiff()`) accept an arm SE of 0 (no events before
+  `tau` or `t`, so RMST = `tau` or S(t) = 1); only the contrast SE must be
+  positive. The arm-level ratio path no longer warns about ignored `ratio`
+  inputs. Validated against `metafor::rma(test = "knha")`.
+- `ipdcontrast(measure = "hr")` returns `converged` and `method` columns and
+  warns, naming the study, when the Cox fit does not converge (all events in
+  one arm). New `nonconverged = "logrank"` replaces such a study by the Peto
+  log-rank estimate `(O - E) / V`; the default `"keep"` leaves results as
+  before.
+- `baujat()` and `radial()`: `studlab` also takes a logical vector, study
+  names, or a count `n` (the `n` most extreme studies). New `overlap` and
+  `cex.studlab` arguments; by default labels that would overlap are skipped
+  (plot change). The returned data frame of `baujat()` gains `labelled`. No
+  automatic title any more (`main = NULL`); y tick labels are horizontal.
+- `bubble()`: the default y label is the `measure` when the analysis scale is
+  the generic `"raw"`; no automatic title; horizontal y tick labels, so no
+  tick label is dropped on short devices. The bubble size rule is documented.
+- `forest()`: new `minwidth` (default 0.3) keeps the forest panel at least
+  that fraction of the plot by shrinking the text (down to 60%); linear-axis
+  ticks are thinned so labels never run together; the heterogeneity and
+  methods footer is wrapped to the plot width; text shrinks when the device is
+  too short for the rows. The invisible result also returns `footer`,
+  `ticks` and `cex`. Ratio axes use finer round ticks (0.7, 0.8, 1.25, ...).
+- `forest()` for `subgroup()` results: new `studies = FALSE` draws one row per
+  subgroup (short plot with many studies) and `sortvar` orders studies within
+  subgroups. The leave-one-out, cumulative and subgroup forests share the
+  narrow-device and short-device fixes above.
+- New `predictionse` argument (`"conventional"`, default, or `"hakn"`) for the
+  prediction interval in `metasurv()` and the endpoint wrappers; with
+  `hakn = TRUE, adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+  it reproduces `metafor::predict(rma(test = "knha"))`. Defaults unchanged.
+- Documented the interval defaults: `metasurv()` uses `hakn = FALSE`, the
+  endpoint wrappers `hakn = TRUE`, all with `adhochakn = TRUE` (truncated
+  Hartung-Knapp factor), and how to match metafor and meta.
+
 ## Book fixes (0.1.0.9001)
 
 - `forest()`, `funnel()`, `trimfill()`, `baujat()` and `radial()` no longer
