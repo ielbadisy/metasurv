@@ -47,13 +47,20 @@ msurv_pretty_num <- function(x, digits = 2) {
 #' @param col.square,col.diamond,col.predict Fill colours; override the
 #'   matching elements of `style`.
 #' @param cex Text size; overrides `style$cex`.
+#' @param minwidth Smallest width of the forest panel, as a fraction of the
+#'   plot width (default 0.3). When the text columns leave less, all text is
+#'   shrunk (down to 60% of `cex`) to make room; the axis ticks are thinned
+#'   and the footer lines are wrapped to the plot width. Text is also shrunk
+#'   when the device is too short for one line per row. A narrow device still
+#'   gives a cramped plot: widen it or drop columns.
 #' @param style A [msurvstyle()] object or a theme name (`"classic"`,
 #'   `"colour"`, `"mono"`). Defaults to `getOption("metasurv.style")`, then to
 #'   `msurvstyle()`.
 #' @param ... Unused; kept for compatibility.
 #'
 #' @return Invisibly, a list with the plotted study rows, pooled rows,
-#'   columns, labels, and axis settings.
+#'   columns, labels, axis settings and ticks, the footer lines as drawn, and
+#'   the text size used.
 #' @export
 forest.metasurv <- function(x,
                             sortvar = NULL,
@@ -85,6 +92,7 @@ forest.metasurv <- function(x,
                             col.predict = NULL,
                             cex = NULL,
                             style = NULL,
+                            minwidth = 0.3,
                             ...) {
   weight.study <- match.arg(weight.study)
   st <- msurv_style(style)
@@ -190,6 +198,44 @@ forest.metasurv <- function(x,
   left_txt <- lapply(leftcols, col_text)
   right_txt <- lapply(rightcols, col_text)
 
+  het <- x$heterogeneity
+  het_text <- NULL
+  if (isTRUE(hetstat) && !is.null(het$Q) && is.finite(het$Q)) {
+    p_txt <- if (het$Q_p < 0.001) "< 0.001" else formatC(het$Q_p, format = "f", digits = 3)
+    het_text <- sprintf("Heterogeneity: I2 = %s%%, tau2 = %s, Q = %s (df = %d), p %s",
+      formatC(het$I2, format = "f", digits = 0), formatC(het$tau2, format = "g", digits = 3),
+      formatC(het$Q, format = "f", digits = 2), as.integer(het$Q_df),
+      if (het$Q_p < 0.001) p_txt else paste("=", p_txt)
+    )
+  }
+  details_text <- NULL
+  if (isTRUE(details)) {
+    details_text <- paste0(
+      "Inverse-variance weights",
+      if (!is.null(x$random)) sprintf("; tau2: %s; random-effects CI: %s", x$methodtau, x$random$ci_method) else "",
+      if (prediction) sprintf("; prediction: %s", x$random$prediction$method) else ""
+    )
+  }
+
+  op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA, family = st$family)
+  on.exit(graphics::par(op), add = TRUE)
+  graphics::plot.new()
+  graphics::plot.window(xlim = c(0, 1), ylim = c(0, 1))
+
+  col_width <- function(txt, lab, cex) {
+    max(graphics::strwidth(c(txt, lab), cex = cex, font = 1), na.rm = TRUE) +
+      graphics::strwidth("MM", cex = cex)
+  }
+  widths <- function(cex) list(l = mapply(col_width, left_txt, leftlabs, cex),
+    r = mapply(col_width, right_txt, rightlabs, cex))
+  w <- widths(cex)
+  cex <- msurv_fit_cex(sum(unlist(w)), cex, minwidth)
+  w <- widths(cex)
+  lw <- w$l
+  rw <- w$r
+  gap <- graphics::strwidth("MM", cex = cex)
+  foot <- c(msurv_wrap(het_text, cex * 0.85, ", "), msurv_wrap(details_text, cex * 0.85))
+
   # Vertical layout (rows counted downward from the header).
   n_pool <- length(pooled)
   y_head <- k + n_pool + (n_pool > 0) + 1
@@ -197,21 +243,13 @@ forest.metasurv <- function(x,
   y_pool <- if (n_pool) min(y_study) - 1 - seq_len(n_pool) else numeric()
   y_all <- c(y_study, y_pool)
   y_bottom <- if (n_pool) min(y_pool) else min(y_study)
-  n_het <- (isTRUE(hetstat) && !is.null(x$heterogeneity$Q) && is.finite(x$heterogeneity$Q)) +
-    isTRUE(details)
-  ylim <- c(y_bottom - 3.2 - n_het, y_head + 1)
-
-  op <- graphics::par(mar = c(1, 1, 1, 1), xpd = NA, family = st$family)
-  on.exit(graphics::par(op), add = TRUE)
-  graphics::plot.new()
-  graphics::plot.window(xlim = c(0, 1), ylim = ylim)
-
+  graphics::plot.window(xlim = c(0, 1), ylim = c(y_bottom - 3.2 - 0.8 * length(foot), y_head + 1))
+  cex <- msurv_fit_rows(cex)
+  w <- widths(cex)
+  lw <- w$l
+  rw <- w$r
   gap <- graphics::strwidth("MM", cex = cex)
-  col_width <- function(txt, lab) {
-    max(graphics::strwidth(c(txt, lab), cex = cex, font = 1), na.rm = TRUE) + gap
-  }
-  lw <- mapply(col_width, left_txt, leftlabs)
-  rw <- mapply(col_width, right_txt, rightlabs)
+
   left_x <- c(0, cumsum(lw))
   right_x <- 1 - c(rev(cumsum(rev(rw))), 0)
   f0 <- if (length(lw)) sum(lw) else 0
@@ -327,28 +365,9 @@ forest.metasurv <- function(x,
     graphics::text(map(null_value) + gap / 2, y_axis - 1.9, label.right, adj = c(0, 0.5), cex = cex * 0.9)
   }
 
-  # Heterogeneity and methods.
-  het <- x$heterogeneity
-  y_txt <- y_axis - 2.6
-  het_text <- NULL
-  if (isTRUE(hetstat) && !is.null(het$Q) && is.finite(het$Q)) {
-    p_txt <- if (het$Q_p < 0.001) "< 0.001" else formatC(het$Q_p, format = "f", digits = 3)
-    het_text <- sprintf("Heterogeneity: I2 = %s%%, tau2 = %s, Q = %s (df = %d), p %s",
-      formatC(het$I2, format = "f", digits = 0), formatC(het$tau2, format = "g", digits = 3),
-      formatC(het$Q, format = "f", digits = 2), as.integer(het$Q_df),
-      if (het$Q_p < 0.001) p_txt else paste("=", p_txt)
-    )
-    graphics::text(0, y_txt, het_text, adj = c(0, 0.5), cex = cex * 0.85)
-    y_txt <- y_txt - 0.8
-  }
-  details_text <- NULL
-  if (isTRUE(details)) {
-    details_text <- paste0(
-      "Inverse-variance weights",
-      if (!is.null(x$random)) sprintf("; tau2: %s; random-effects CI: %s", x$methodtau, x$random$ci_method) else "",
-      if (prediction) sprintf("; prediction: %s", x$random$prediction$method) else ""
-    )
-    graphics::text(0, y_txt, details_text, adj = c(0, 0.5), cex = cex * 0.85)
+  # Heterogeneity and methods, wrapped to the plot width.
+  for (j in seq_along(foot)) {
+    graphics::text(0, y_axis - 2.6 - 0.8 * (j - 1), foot[j], adj = c(0, 0.5), cex = cex * 0.85)
   }
 
   invisible(list(
@@ -362,7 +381,10 @@ forest.metasurv <- function(x,
     xlim = if (log_axis) exp(xlim_a) else xlim_a,
     log_axis = log_axis,
     hetstat = het_text,
-    details = details_text
+    details = details_text,
+    footer = foot,
+    ticks = ticks,
+    cex = cex
   ))
 }
 

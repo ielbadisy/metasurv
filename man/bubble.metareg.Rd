@@ -33,7 +33,11 @@ horizontal axis. Default: the first moderator.}
 
 \item{backtransf}{Label ratio measures on the natural scale.}
 
-\item{xlab, ylab, main}{Axis labels and title.}
+\item{xlab, ylab}{Axis labels. The default \code{ylab} is the natural scale for
+ratio measures, otherwise the analysis scale, or the \code{measure} of the fit
+when the analysis scale is the generic \code{"raw"} of \code{\link[=metasurv]{metasurv()}}.}
+
+\item{main}{Title; \code{NULL} (default) draws none.}
 
 \item{col.points}{Fill colour of the bubbles; overrides \code{style$bubble}.}
 
@@ -46,8 +50,10 @@ horizontal axis. Default: the first moderator.}
 Invisibly, a list with the plotted points and fitted line.
 }
 \description{
-Plots the study effects against one moderator, with point areas
-proportional to the meta-regression weights, the fitted regression line, and
+Plots the study effects against one moderator, with point sizes
+\code{cex = 0.8 + 3.2 * sqrt(w / max(w))} in the meta-regression weights \code{w}
+(\code{metafor::regplot()} scales its points differently, so the same fit looks
+different there), the fitted regression line, and
 its confidence band. Other moderators are held at their mean (for dummy
 variables, the proportion of studies in that category). Ratio measures are
 drawn on the log scale and labelled on the natural scale.

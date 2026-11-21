@@ -1,6 +1,6 @@
 Package: metasurv
 Title: Estimand-Aware Meta-Analysis for Time-to-Event Outcomes
-Version: 0.1.0.9001
+Version: 0.1.0.9002
 Author: Imad El Badisy [aut, cre]
 Maintainer: Imad El Badisy <elbadisyimad@gmail.com>
 Authors@R:
@@ -29,6 +29,7 @@ Imports:
     survival
 Suggests:
     knitr,
+    metadat,
     metafor,
     rmarkdown,
     testthat (>= 3.0.0)

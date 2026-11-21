@@ -16,6 +16,7 @@ metasurv(
   adhochakn = TRUE,
   prediction = c("auto", "always", "never"),
   predictiondf = c("k-2", "k-1"),
+  predictionse = c("conventional", "hakn"),
   level = 0.95,
   analysis_scale = "raw",
   natural_scale = "raw",
@@ -61,6 +62,12 @@ not \code{hakn} is used for the confidence interval of the mean.}
 \item{predictiondf}{Degrees of freedom of the t quantile in the prediction
 interval: \code{"k-2"} (default) or \code{"k-1"}. See Details.}
 
+\item{predictionse}{Standard error of the mean used in the prediction
+interval: \code{"conventional"} (default), \code{sqrt(1 / sum(w))}, or \code{"hakn"},
+the SE used for the confidence interval of the mean (the Hartung-Knapp SE,
+truncated when \code{adhochakn = TRUE}; identical to the conventional SE when
+\code{hakn = FALSE}). See Details.}
+
 \item{level}{Confidence level.}
 
 \item{analysis_scale}{Label for the analysis scale.}
@@ -99,11 +106,41 @@ uses a normal quantile by default and \code{t(k - 1)} when the model is fitted
 with \code{test = "t"}, which gives a slightly narrower interval; set
 \code{predictiondf = "k-1"} to reproduce the latter. The
 degrees of freedom used are stored in \code{fit$random$prediction$df}.
+With \code{hakn = TRUE} the prediction interval still uses the conventional SE
+of the mean unless \code{predictionse = "hakn"}. To match the three common
+conventions on the same fit:
+\itemize{
+\item metasurv default: \code{t(k - 2)}, conventional SE (Higgins et al. 2009).
+\item \code{metafor::rma(test = "knha")} then \code{predict()}: \code{t(k - 1)}, Knapp-Hartung
+SE; use \verb{hakn = TRUE, adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}.
+\item \code{meta::metagen(method.random.ci = "HK")}: \code{t(k - 1)}, conventional SE; use
+\code{predictiondf = "k-1"}.
+}
+
+\strong{Confidence interval of the mean.} \code{metasurv()}, the generic engine,
+defaults to \code{hakn = FALSE} (Wald interval, normal quantile), as
+\code{metafor::rma()} does. The endpoint wrappers \code{\link[=metahr]{metahr()}}, \code{\link[=metarmstdiff]{metarmstdiff()}},
+\code{\link[=metarmstratio]{metarmstratio()}}, \code{\link[=metasurvdiff]{metasurvdiff()}} and \code{\link[=metasurvratio]{metasurvratio()}} default to
+\code{hakn = TRUE} (Hartung-Knapp, t on \code{k - 1} df), the interval recommended
+for random-effects meta-analysis of few trials. In both, \code{adhochakn = TRUE}
+(the default) truncates the Hartung-Knapp variance factor below at 1
+(Knapp and Hartung 2003 ad hoc modification; \code{meta}'s
+\code{adhoc.hakn.ci = "se"}), so the interval is never narrower than the Wald
+one with the same \code{tau2}. \code{metafor::rma(test = "knha")} and
+\code{meta::metagen(method.random.ci = "HK")} use the untruncated factor by
+default; set \code{adhochakn = FALSE} to reproduce them. \code{\link[=metareg]{metareg()}} inherits
+\code{hakn} and \code{adhochakn} from the fit, so a meta-regression of a
+\code{metasurv()} fit reports Wald z tests unless \code{hakn = TRUE} is passed.
+The method actually used is stored in \code{fit$random$ci_method}.
 }
 \references{
 Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of
 random-effects meta-analysis. Journal of the Royal Statistical Society,
 Series A 172, 137-159.
+
+Knapp G, Hartung J (2003). Improved tests for a random effects
+meta-regression with a single covariate. Statistics in Medicine 22,
+2693-2710.
 
 IntHout J, Ioannidis JPA, Rovers MM, Goeman JJ (2016). Plea for routinely
 presenting prediction intervals in meta-analysis. BMJ Open 6, e010247.

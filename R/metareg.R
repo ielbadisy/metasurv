@@ -352,8 +352,10 @@ bubble <- function(x, ...) UseMethod("bubble")
 
 #' Bubble Plot for a Meta-Regression
 #'
-#' Plots the study effects against one moderator, with point areas
-#' proportional to the meta-regression weights, the fitted regression line, and
+#' Plots the study effects against one moderator, with point sizes
+#' `cex = 0.8 + 3.2 * sqrt(w / max(w))` in the meta-regression weights `w`
+#' (`metafor::regplot()` scales its points differently, so the same fit looks
+#' different there), the fitted regression line, and
 #' its confidence band. Other moderators are held at their mean (for dummy
 #' variables, the proportion of studies in that category). Ratio measures are
 #' drawn on the log scale and labelled on the natural scale.
@@ -365,7 +367,10 @@ bubble <- function(x, ...) UseMethod("bubble")
 #' @param pi Draw the prediction band.
 #' @param studlab Label the points with the study names.
 #' @param backtransf Label ratio measures on the natural scale.
-#' @param xlab,ylab,main Axis labels and title.
+#' @param xlab,ylab Axis labels. The default `ylab` is the natural scale for
+#'   ratio measures, otherwise the analysis scale, or the `measure` of the fit
+#'   when the analysis scale is the generic `"raw"` of [metasurv()].
+#' @param main Title; `NULL` (default) draws none.
 #' @param col.points Fill colour of the bubbles; overrides `style$bubble`.
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
@@ -378,7 +383,7 @@ bubble.metareg <- function(x, mod = 1L, ci = TRUE, pi = FALSE, studlab = FALSE,
   st <- msurv_style(style)
   if (is.null(col.points)) col.points <- st$bubble
   lwd <- st$lwd
-  op <- graphics::par(family = st$family)
+  op <- graphics::par(family = st$family, las = 1)
   on.exit(graphics::par(op), add = TRUE)
   if (x$p < 2L) stop("The model has no moderator to plot.", call. = FALSE)
   mod_names <- colnames(x$X)[-1]
@@ -398,8 +403,8 @@ bubble.metareg <- function(x, mod = 1L, ci = TRUE, pi = FALSE, studlab = FALSE,
   yr <- range(c(x$yi, if (ci) c(pr$lower, pr$upper), if (pi) c(pr$pi_lower, pr$pi_upper)))
   graphics::plot(xv, x$yi, type = "n", ylim = yr, yaxt = if (log_axis) "n" else "s",
     xlab = if (is.null(xlab)) mod_names[j] else xlab,
-    ylab = if (is.null(ylab)) (if (log_axis) x$natural_scale else x$analysis_scale) else ylab,
-    main = if (is.null(main)) sprintf("Meta-regression: %s", x$measure) else main, ...)
+    ylab = if (!is.null(ylab)) ylab else if (log_axis) x$natural_scale else
+      if (identical(x$analysis_scale, "raw")) x$measure else x$analysis_scale, main = main, ...)
   if (log_axis) {
     tk <- msurv_axis_ticks(yr, TRUE)
     graphics::axis(2, at = tk$at, labels = format(tk$labels, trim = TRUE, drop0trailing = TRUE), las = 1)

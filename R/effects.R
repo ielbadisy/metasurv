@@ -13,7 +13,9 @@
 #'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level RMST
 #'   estimates used to construct the contrast.
-#' @param experimental_se,comparator_se Standard errors of the arm estimates.
+#' @param experimental_se,comparator_se Standard errors of the arm estimates. An arm SE of 0
+#'   (no events before the time point) is accepted as long as the contrast SE is
+#'   positive.
 #' @param covariance Optional covariance between the arm estimates; zero for
 #'   independent randomized arms.
 #' @param direction Orientation of the supplied contrast.
@@ -96,7 +98,9 @@ esrmstdiff <- function(estimate = NULL,
 #'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level RMST
 #'   estimates used to construct the ratio.
-#' @param experimental_se,comparator_se Standard errors of the arm estimates.
+#' @param experimental_se,comparator_se Standard errors of the arm estimates. An arm SE of 0
+#'   (no events before the time point) is accepted as long as the contrast SE is
+#'   positive.
 #' @param covariance Optional covariance between the arm estimates.
 #' @param direction Orientation of the supplied ratio.
 #' @param outcome,experimental,comparator,population,adjusted Estimand metadata.
@@ -138,7 +142,11 @@ esrmstratio <- function(ratio = NULL,
   )
   ratio <- contrast$estimate
   se <- contrast$se
-  if (!is.null(contrast$log_estimate)) log_ratio <- contrast$log_estimate
+  # The arm path gives the log ratio directly; dropping `ratio` avoids a spurious "ignored input" warning.
+  if (!is.null(contrast$log_estimate)) {
+    log_ratio <- contrast$log_estimate
+    ratio <- NULL
+  }
   n <- msurv_common_length(list(
     ratio = ratio,
     lower = lower,
@@ -185,7 +193,9 @@ esrmstratio <- function(ratio = NULL,
 #'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level survival
 #'   probabilities used to construct the contrast.
-#' @param experimental_se,comparator_se Standard errors of the arm estimates.
+#' @param experimental_se,comparator_se Standard errors of the arm estimates. An arm SE of 0
+#'   (no events before the time point) is accepted as long as the contrast SE is
+#'   positive.
 #' @param covariance Optional covariance between the arm estimates.
 #' @param direction Orientation of the supplied contrast.
 #' @param outcome,experimental,comparator,population,adjusted Estimand metadata.
@@ -270,7 +280,9 @@ essurvdiff <- function(estimate = NULL,
 #'   value or one value per row.
 #' @param experimental_estimate,comparator_estimate Optional arm-level survival
 #'   probabilities used to construct the ratio.
-#' @param experimental_se,comparator_se Standard errors of the arm estimates.
+#' @param experimental_se,comparator_se Standard errors of the arm estimates. An arm SE of 0
+#'   (no events before the time point) is accepted as long as the contrast SE is
+#'   positive.
 #' @param covariance Optional covariance between the arm estimates.
 #' @param direction Orientation of the supplied ratio.
 #' @param outcome,experimental,comparator,population,adjusted Estimand metadata.
@@ -313,7 +325,11 @@ essurvratio <- function(ratio = NULL,
   )
   ratio <- contrast$estimate
   se <- contrast$se
-  if (!is.null(contrast$log_estimate)) log_ratio <- contrast$log_estimate
+  # The arm path gives the log ratio directly; dropping `ratio` avoids a spurious "ignored input" warning.
+  if (!is.null(contrast$log_estimate)) {
+    log_ratio <- contrast$log_estimate
+    ratio <- NULL
+  }
   n <- msurv_common_length(list(
     ratio = ratio,
     lower = lower,
@@ -367,6 +383,15 @@ msurv_finalize_fit <- function(fit,
 #'
 #' Fits a survival-native meta-analysis to published hazard-ratio summaries.
 #'
+#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
+#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
+#' on `k - 1` df, with the variance factor truncated below at 1
+#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
+#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
+#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
+#' and the conventional SE by default (`predictiondf`, `predictionse`). See
+#' the Details of [metasurv()].
+#'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
 #'   intervals in `lower` and `upper` (usually 0.95). It is kept separate
@@ -410,6 +435,7 @@ metahr <- function(hr = NULL,
                         adhochakn = TRUE,
                         prediction = c("auto", "always", "never"),
                         predictiondf = c("k-2", "k-1"),
+                        predictionse = c("conventional", "hakn"),
                         level = 0.95,
                         ci_level = 0.95,
                         allow_incompatible = FALSE,
@@ -461,6 +487,7 @@ metahr <- function(hr = NULL,
     adhochakn = adhochakn,
     prediction = prediction,
     predictiondf = predictiondf,
+    predictionse = predictionse,
     level = level,
     analysis_scale = "log(HR)",
     natural_scale = "hazard ratio",
@@ -476,6 +503,15 @@ metahr <- function(hr = NULL,
 #' Meta-Analysis of RMST Differences
 #'
 #' Fits a meta-analysis to restricted mean survival time differences.
+#'
+#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
+#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
+#' on `k - 1` df, with the variance factor truncated below at 1
+#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
+#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
+#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
+#' and the conventional SE by default (`predictiondf`, `predictionse`). See
+#' the Details of [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -520,6 +556,7 @@ metarmstdiff <- function(estimate = NULL,
                                adhochakn = TRUE,
                                prediction = c("auto", "always", "never"),
                                predictiondf = c("k-2", "k-1"),
+                               predictionse = c("conventional", "hakn"),
                                level = 0.95,
                                ci_level = 0.95,
                                allow_incompatible = FALSE,
@@ -570,6 +607,7 @@ metarmstdiff <- function(estimate = NULL,
     adhochakn = adhochakn,
     prediction = prediction,
     predictiondf = predictiondf,
+    predictionse = predictionse,
     level = level,
     analysis_scale = "RMST difference",
     natural_scale = "RMST difference",
@@ -584,6 +622,15 @@ metarmstdiff <- function(estimate = NULL,
 #' Meta-Analysis of RMST Ratios
 #'
 #' Fits a meta-analysis to restricted mean survival time ratios.
+#'
+#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
+#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
+#' on `k - 1` df, with the variance factor truncated below at 1
+#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
+#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
+#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
+#' and the conventional SE by default (`predictiondf`, `predictionse`). See
+#' the Details of [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -629,6 +676,7 @@ metarmstratio <- function(ratio = NULL,
                                 adhochakn = TRUE,
                                 prediction = c("auto", "always", "never"),
                                 predictiondf = c("k-2", "k-1"),
+                                predictionse = c("conventional", "hakn"),
                                 level = 0.95,
                                 ci_level = 0.95,
                                 allow_incompatible = FALSE,
@@ -680,6 +728,7 @@ metarmstratio <- function(ratio = NULL,
     adhochakn = adhochakn,
     prediction = prediction,
     predictiondf = predictiondf,
+    predictionse = predictionse,
     level = level,
     analysis_scale = "log(RMST ratio)",
     natural_scale = "RMST ratio",
@@ -694,6 +743,15 @@ metarmstratio <- function(ratio = NULL,
 #' Meta-Analysis of Fixed-Time Survival Differences
 #'
 #' Fits a meta-analysis to fixed-time survival differences.
+#'
+#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
+#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
+#' on `k - 1` df, with the variance factor truncated below at 1
+#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
+#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
+#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
+#' and the conventional SE by default (`predictiondf`, `predictionse`). See
+#' the Details of [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -738,6 +796,7 @@ metasurvdiff <- function(estimate = NULL,
                               adhochakn = TRUE,
                               prediction = c("auto", "always", "never"),
                               predictiondf = c("k-2", "k-1"),
+                              predictionse = c("conventional", "hakn"),
                               level = 0.95,
                               ci_level = 0.95,
                               allow_incompatible = FALSE,
@@ -788,6 +847,7 @@ metasurvdiff <- function(estimate = NULL,
     adhochakn = adhochakn,
     prediction = prediction,
     predictiondf = predictiondf,
+    predictionse = predictionse,
     level = level,
     analysis_scale = "Survival difference",
     natural_scale = "survival difference",
@@ -802,6 +862,15 @@ metasurvdiff <- function(estimate = NULL,
 #' Meta-Analysis of Fixed-Time Survival Ratios
 #'
 #' Fits a meta-analysis to fixed-time survival ratios.
+#'
+#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
+#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
+#' on `k - 1` df, with the variance factor truncated below at 1
+#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
+#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
+#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
+#' and the conventional SE by default (`predictiondf`, `predictionse`). See
+#' the Details of [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -847,6 +916,7 @@ metasurvratio <- function(ratio = NULL,
                                adhochakn = TRUE,
                                prediction = c("auto", "always", "never"),
                                predictiondf = c("k-2", "k-1"),
+                               predictionse = c("conventional", "hakn"),
                                level = 0.95,
                                ci_level = 0.95,
                                allow_incompatible = FALSE,
@@ -898,6 +968,7 @@ metasurvratio <- function(ratio = NULL,
     adhochakn = adhochakn,
     prediction = prediction,
     predictiondf = predictiondf,
+    predictionse = predictionse,
     level = level,
     analysis_scale = "log(Survival ratio)",
     natural_scale = "survival ratio",

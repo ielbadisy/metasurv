@@ -35,6 +35,7 @@
   col.predict = NULL,
   cex = NULL,
   style = NULL,
+  minwidth = 0.3,
   ...
 )
 }
@@ -95,11 +96,19 @@ matching elements of \code{style}.}
 \code{"colour"}, \code{"mono"}). Defaults to \code{getOption("metasurv.style")}, then to
 \code{msurvstyle()}.}
 
+\item{minwidth}{Smallest width of the forest panel, as a fraction of the
+plot width (default 0.3). When the text columns leave less, all text is
+shrunk (down to 60\% of \code{cex}) to make room; the axis ticks are thinned
+and the footer lines are wrapped to the plot width. Text is also shrunk
+when the device is too short for one line per row. A narrow device still
+gives a cramped plot: widen it or drop columns.}
+
 \item{...}{Unused; kept for compatibility.}
 }
 \value{
 Invisibly, a list with the plotted study rows, pooled rows,
-columns, labels, and axis settings.
+columns, labels, axis settings and ticks, the footer lines as drawn, and
+the text size used.
 }
 \description{
 Draws a forest plot with base graphics: one row per study (point estimate,

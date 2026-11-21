@@ -130,7 +130,8 @@ msurv_tau2 <- function(yi, vi, methodtau) {
 }
 
 msurv_fit_random <- function(yi, vi, level, methodtau, hakn, adhochakn,
-                             prediction_policy, predictiondf = "k-2") {
+                             prediction_policy, predictiondf = "k-2",
+                             predictionse = "conventional") {
   tau2 <- msurv_tau2(yi, vi, methodtau)
   weights <- 1 / (vi + tau2)
   estimate <- sum(weights * yi) / sum(weights)
@@ -163,11 +164,12 @@ msurv_fit_random <- function(yi, vi, level, methodtau, hakn, adhochakn,
     # option matches metafor's predict.rma() with test = "t".
     pred_df <- length(yi) - if (predictiondf == "k-1") 1L else 2L
     pred_crit <- stats::qt((1 + level) / 2, df = pred_df)
-    pred_se <- sqrt(tau2 + 1 / sum(weights))
+    pred_se <- sqrt(tau2 + if (predictionse == "hakn") se^2 else 1 / sum(weights))
     prediction <- list(
       interval = c(estimate - pred_crit * pred_se, estimate + pred_crit * pred_se),
       se = pred_se,
-      method = sprintf("Higgins-Thompson-Spiegelhalter t (k - %d df)", length(yi) - pred_df),
+      method = sprintf("Higgins-Thompson-Spiegelhalter t (k - %d df)%s", length(yi) - pred_df,
+        if (predictionse == "hakn" && ci_method != "Wald") sprintf(", %s SE", ci_method) else ""),
       df = pred_df
     )
   }
@@ -285,11 +287,40 @@ msurv_transform_result <- function(result, transform) {
 #' with `test = "t"`, which gives a slightly narrower interval; set
 #' `predictiondf = "k-1"` to reproduce the latter. The
 #' degrees of freedom used are stored in `fit$random$prediction$df`.
+#' With `hakn = TRUE` the prediction interval still uses the conventional SE
+#' of the mean unless `predictionse = "hakn"`. To match the three common
+#' conventions on the same fit:
+#' * metasurv default: `t(k - 2)`, conventional SE (Higgins et al. 2009).
+#' * `metafor::rma(test = "knha")` then `predict()`: `t(k - 1)`, Knapp-Hartung
+#'   SE; use `hakn = TRUE, adhochakn = FALSE, predictiondf = "k-1",
+#'   predictionse = "hakn"`.
+#' * `meta::metagen(method.random.ci = "HK")`: `t(k - 1)`, conventional SE; use
+#'   `predictiondf = "k-1"`.
+#'
+#' **Confidence interval of the mean.** `metasurv()`, the generic engine,
+#' defaults to `hakn = FALSE` (Wald interval, normal quantile), as
+#' `metafor::rma()` does. The endpoint wrappers [metahr()], [metarmstdiff()],
+#' [metarmstratio()], [metasurvdiff()] and [metasurvratio()] default to
+#' `hakn = TRUE` (Hartung-Knapp, t on `k - 1` df), the interval recommended
+#' for random-effects meta-analysis of few trials. In both, `adhochakn = TRUE`
+#' (the default) truncates the Hartung-Knapp variance factor below at 1
+#' (Knapp and Hartung 2003 ad hoc modification; `meta`'s
+#' `adhoc.hakn.ci = "se"`), so the interval is never narrower than the Wald
+#' one with the same `tau2`. `metafor::rma(test = "knha")` and
+#' `meta::metagen(method.random.ci = "HK")` use the untruncated factor by
+#' default; set `adhochakn = FALSE` to reproduce them. [metareg()] inherits
+#' `hakn` and `adhochakn` from the fit, so a meta-regression of a
+#' `metasurv()` fit reports Wald z tests unless `hakn = TRUE` is passed.
+#' The method actually used is stored in `fit$random$ci_method`.
 #'
 #' @references
 #' Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of
 #' random-effects meta-analysis. Journal of the Royal Statistical Society,
 #' Series A 172, 137-159.
+#'
+#' Knapp G, Hartung J (2003). Improved tests for a random effects
+#' meta-regression with a single covariate. Statistics in Medicine 22,
+#' 2693-2710.
 #'
 #' IntHout J, Ioannidis JPA, Rovers MM, Goeman JJ (2016). Plea for routinely
 #' presenting prediction intervals in meta-analysis. BMJ Open 6, e010247.
@@ -314,6 +345,11 @@ msurv_transform_result <- function(result, transform) {
 #'   not `hakn` is used for the confidence interval of the mean.
 #' @param predictiondf Degrees of freedom of the t quantile in the prediction
 #'   interval: `"k-2"` (default) or `"k-1"`. See Details.
+#' @param predictionse Standard error of the mean used in the prediction
+#'   interval: `"conventional"` (default), `sqrt(1 / sum(w))`, or `"hakn"`,
+#'   the SE used for the confidence interval of the mean (the Hartung-Knapp SE,
+#'   truncated when `adhochakn = TRUE`; identical to the conventional SE when
+#'   `hakn = FALSE`). See Details.
 #' @param method_tau,adhoc_hakn Deprecated spellings of `methodtau` and
 #'   `adhochakn`; still accepted with a deprecation warning and removed in a
 #'   future release.
@@ -340,6 +376,7 @@ metasurv <- function(yi,
                        adhochakn = TRUE,
                        prediction = c("auto", "always", "never"),
                        predictiondf = c("k-2", "k-1"),
+                       predictionse = c("conventional", "hakn"),
                        level = 0.95,
                        analysis_scale = "raw",
                        natural_scale = "raw",
@@ -358,6 +395,7 @@ metasurv <- function(yi,
   transform <- match.arg(transform)
   prediction <- match.arg(prediction)
   predictiondf <- match.arg(predictiondf)
+  predictionse <- match.arg(predictionse)
   msurv_assert_probability(level, "level")
 
   yi <- as.numeric(yi)
@@ -389,7 +427,7 @@ metasurv <- function(yi,
   if (model %in% c("random", "both")) {
     random <- msurv_fit_random(
       yi, precision$vi, level, methodtau, hakn, adhochakn, prediction,
-      predictiondf
+      predictiondf, predictionse
     )
     if (n < 5L) {
       small_k <- paste0(
@@ -449,6 +487,7 @@ metasurv <- function(yi,
       adhoc_hakn = adhochakn,
       prediction_policy = prediction,
       predictiondf = predictiondf,
+      predictionse = predictionse,
       level = level,
       analysis_scale = analysis_scale,
       natural_scale = natural_scale,

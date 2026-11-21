@@ -42,7 +42,9 @@ essurvdiff(
 \item{experimental_estimate, comparator_estimate}{Optional arm-level survival
 probabilities used to construct the contrast.}
 
-\item{experimental_se, comparator_se}{Standard errors of the arm estimates.}
+\item{experimental_se, comparator_se}{Standard errors of the arm estimates. An arm SE of 0
+(no events before the time point) is accepted as long as the contrast SE is
+positive.}
 
 \item{covariance}{Optional covariance between the arm estimates.}
 

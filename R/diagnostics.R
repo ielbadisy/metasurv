@@ -152,19 +152,28 @@ print.subgroup.metasurv <- function(x, digits = 3, ...) {
 #'
 #' @param x A fitted `metasurv` object with at least three studies.
 #' @param model Model to use; defaults to random effects when available.
-#' @param studlab Label the points with the study names.
-#' @param xlab,ylab,main Axis labels and title.
+#' @param studlab Which points to label: `TRUE` (all), `FALSE` (none), a
+#'   logical vector with one value per study, a character vector of study
+#'   names, or a single integer `n` for the `n` studies farthest from the
+#'   origin (largest scaled contribution plus influence).
+#' @param overlap If `FALSE` (default), a label that would overlap one already
+#'   drawn is skipped; labels are drawn from the most to the least extreme
+#'   study. `TRUE` draws every requested label.
+#' @param cex.studlab Size of the study labels.
+#' @param xlab,ylab Axis labels.
+#' @param main Title; `NULL` (default) draws none.
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to [graphics::plot()].
-#' @return Invisibly, a data frame with the two coordinates per study.
+#' @return Invisibly, a data frame with the two coordinates per study and
+#'   `labelled`, whether the study label was drawn.
 #' @references Baujat B, Mahe C, Pignon JP, Hill C (2002). A graphical method
 #'   for exploring heterogeneity in meta-analyses: application to a
 #'   meta-analysis of 65 trials. Statistics in Medicine 21, 2641-2652.
 #' @rdname baujat
 #' @export
 baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
-                   main = NULL, style = NULL, ...) {
+                   main = NULL, style = NULL, overlap = FALSE, cex.studlab = 0.7, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   if (x$k < 3L) stop("A Baujat plot requires at least three studies.", call. = FALSE)
   model <- msurv_preferred_model(x, model)
@@ -176,15 +185,49 @@ baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab =
     (r$estimate - mu)^2 / r$se^2
   }, numeric(1))
   st <- msurv_style(style)
-  op <- graphics::par(family = st$family)
+  op <- graphics::par(family = st$family, las = 1)
   on.exit(graphics::par(op), add = TRUE)
   graphics::plot(contribution, influence, pch = 19, col = st$point,
     xlab = if (is.null(xlab)) (if (model == "fixed") "Contribution to overall heterogeneity" else
       "Squared Pearson residual") else xlab,
-    ylab = if (is.null(ylab)) "Influence on overall result" else ylab,
-    main = if (is.null(main)) sprintf("Baujat plot: %s", x$measure) else main, ...)
-  if (studlab) graphics::text(contribution, influence, x$study, pos = 3, cex = 0.7, xpd = NA)
-  invisible(data.frame(study = x$study, contribution = contribution, influence = influence))
+    ylab = if (is.null(ylab)) "Influence on overall result" else ylab, main = main, ...)
+  lab <- msurv_studlab(studlab, x$study, contribution / max(contribution) + influence / max(influence))
+  lab <- msurv_labels(contribution, influence, x$study, lab, 3, cex.studlab, overlap)
+  invisible(data.frame(study = x$study, contribution = contribution, influence = influence,
+    labelled = lab))
+}
+
+# Resolve `studlab` to a logical vector; `score` ranks studies for `studlab = n`.
+msurv_studlab <- function(studlab, study, score) {
+  k <- length(study)
+  if (is.character(studlab)) return(study %in% studlab)
+  if (is.logical(studlab)) return(rep_len(studlab, k) %in% TRUE)
+  if (length(studlab) != 1L) stop("A numeric `studlab` must be a single count.", call. = FALSE)
+  seq_len(k) %in% order(score, decreasing = TRUE)[seq_len(min(studlab, k))]
+}
+
+# Draw the selected labels, most extreme first (by distance from the plot's lower left corner in
+# relative units), skipping those whose box overlaps an earlier one unless `overlap`. Returns the
+# drawn mask.
+msurv_labels <- function(x, y, labs, keep, pos, cex, overlap) {
+  drawn <- rep(FALSE, length(x))
+  if (!any(keep)) return(drawn)
+  u <- graphics::par("usr")
+  w <- graphics::strwidth(labs, cex = cex); h <- graphics::strheight("Mg", cex = cex) * 1.2
+  off <- graphics::strheight("M", cex = cex) * 0.6
+  cx <- if (pos == 4) x + off + w / 2 else x
+  cy <- if (pos == 3) y + off + h / 2 else y
+  boxes <- NULL
+  for (i in order(-((x - u[1]) / diff(u[1:2]))^2 - ((y - u[3]) / diff(u[3:4]))^2)) {
+    if (!keep[i]) next
+    b <- c(cx[i] - w[i] / 2, cx[i] + w[i] / 2, cy[i] - h / 2, cy[i] + h / 2)
+    hit <- !is.null(boxes) && any(boxes[, 1] < b[2] & boxes[, 2] > b[1] &
+      boxes[, 3] < b[4] & boxes[, 4] > b[3])
+    if (hit && !overlap) next
+    boxes <- rbind(boxes, b); drawn[i] <- TRUE
+  }
+  graphics::text(x[drawn], y[drawn], labs[drawn], pos = pos, cex = cex, xpd = NA)
+  drawn
 }
 
 #' Radial (Galbraith) Plot
@@ -197,8 +240,12 @@ baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab =
 #'
 #' @param x A fitted `metasurv` object.
 #' @param model Model to use; defaults to random effects when available.
-#' @param studlab Label the points with the study names.
-#' @param xlab,ylab,main Axis labels and title.
+#' @param studlab Which points to label, as in [baujat()]: `TRUE`, `FALSE`, a
+#'   logical vector, study names, or a single integer `n` for the `n` studies
+#'   farthest from the pooled line.
+#' @param overlap,cex.studlab Label overlap control and size, as in [baujat()].
+#' @param xlab,ylab Axis labels.
+#' @param main Title; `NULL` (default) draws none.
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to [graphics::plot()].
@@ -209,7 +256,7 @@ baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab =
 #' @rdname radial
 #' @export
 radial.metasurv <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab = NULL,
-                   main = NULL, style = NULL, ...) {
+                   main = NULL, style = NULL, overlap = FALSE, cex.studlab = 0.7, ...) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
   model <- msurv_preferred_model(x, model)
   tau2 <- if (model == "random") x$random$tau2 else 0
@@ -219,18 +266,19 @@ radial.metasurv <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab 
   zc <- stats::qnorm((1 + x$level) / 2)
   xmax <- max(prec) * 1.05
   st <- msurv_style(style)
-  op <- graphics::par(family = st$family)
+  op <- graphics::par(family = st$family, las = 1)
   on.exit(graphics::par(op), add = TRUE)
   graphics::plot(prec, z, pch = 19, col = st$point, xlim = c(0, xmax),
     ylim = range(c(z, 0, mu * xmax + c(-zc, zc), -zc, zc)),
     xlab = if (is.null(xlab)) "Precision, 1 / SE" else xlab,
     ylab = if (is.null(ylab)) "Standardized effect, estimate / SE" else ylab,
-    main = if (is.null(main)) sprintf("Radial plot: %s", x$measure) else main, ...)
+    main = main, ...)
   graphics::abline(0, mu, lwd = 1.5 * st$lwd, col = st$fit)
   graphics::abline(zc, mu, lty = 2, col = st$refline, lwd = st$lwd)
   graphics::abline(-zc, mu, lty = 2, col = st$refline, lwd = st$lwd)
   graphics::abline(h = 0, col = "gray80", lwd = st$lwd)
-  if (studlab) graphics::text(prec, z, x$study, pos = 4, cex = 0.7, xpd = NA)
+  lab <- msurv_studlab(studlab, x$study, abs(z - mu * prec))
+  msurv_labels(prec, z, x$study, lab, 4, cex.studlab, overlap)
   invisible(data.frame(study = x$study, precision = prec, z = z, slope = mu))
 }
 
