@@ -57,6 +57,31 @@ test_that("trim-and-fill imputes mirror images about the trimmed centre", {
   expect_equal(trimfill(sym)$k0, 0)
 })
 
+test_that("trim-and-fill is not fooled by floating-point noise on a symmetric funnel", {
+  y0 <- c(-0.2, 0.2, -0.1, 0.1, 0); y1 <- c(-0.3, -0.1, 0.1, 0.3, -0.2, 0.2, 0)
+  v1 <- c(0.04, 0.01, 0.01, 0.04, 0.02, 0.02, 0.03)
+  k0 <- function(y, v, e) trimfill(suppressWarnings(metasurv(yi = y, vi = v, measure = "x")),
+    side = "left", estimator = e)$k0
+  for (s in c(seq(-1, 1, by = 0.037), 1 / 3, pi)) for (e in c("L0", "R0")) {
+    expect_equal(k0(y0 + s, rep(0.02, 5), e), 0)
+    expect_equal(k0(y1 + s, v1, e), 0)
+  }
+  expect_equal(msurv_tfrank(c(-0.1, 1e-17, 0.1 + 1e-16, 0.3), 1e-9), c(-2.5, 0, 2.5, 4))
+})
+
+test_that("trim-and-fill matches metafor on asymmetric data", {
+  skip_if_not_installed("metafor"); skip_if_not_installed("metadat")
+  d <- metafor::escalc("RR", ai = tpos, bi = tneg, ci = cpos, di = cneg, data = metadat::dat.bcg)
+  e2 <- metadat::dat.egger2001
+  d2 <- metafor::escalc("OR", ai = ai, n1i = n1i, ci = ci, n2i = n2i, data = e2)
+  for (z in list(d, d2)) for (e in c("L0", "R0")) {
+    a <- trimfill(suppressWarnings(metasurv(yi = z$yi, vi = z$vi, measure = "x")), estimator = e)
+    b <- metafor::trimfill(metafor::rma(z$yi, z$vi), estimator = e, side = a$side)
+    expect_equal(a$k0, b$k0)
+    expect_equal(a$fit$random$estimate, as.numeric(b$beta), tolerance = 1e-4)
+  }
+})
+
 test_that("Baujat and radial coordinates follow their definitions", {
   fit <- dg_fit("fixed")
   b <- msurv_with_test_device(baujat(fit))

@@ -1,5 +1,15 @@
 # metasurv (development version)
 
+## CI fixes (0.1.0.9003)
+
+- Bug fix: `trimfill()` counted floating-point noise in the centre (about 1e-16, platform
+  dependent) as a real deviation, so a perfectly symmetric funnel could impute 2 studies on some
+  platforms. Centred deviations below `1e-8 * max(|y|)` now count as zero and near-equal absolute
+  deviations as ties (average ranks). Results on untied data are unchanged and still match
+  `metafor::trimfill()`; checked on `dat.bcg`, `dat.egger2001` and other sets.
+- Tests: the generalized DL closed-form check in `metareg()` uses a tolerance of 1e-8 (it differed
+  by 4e-10 relative across BLAS builds).
+
 ## Book fixes (0.1.0.9002)
 
 - `metarmstratio()`, `metasurvratio()` (and `esrmstratio()`, `essurvratio()`,
