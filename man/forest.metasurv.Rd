@@ -36,6 +36,8 @@
   cex = NULL,
   style = NULL,
   minwidth = 0.3,
+  at = NULL,
+  data = NULL,
   ...
 )
 }
@@ -56,19 +58,21 @@ order the study rows.}
 \item{leftcols, rightcols}{Columns printed left and right of the forest
 region. Built-in columns are \code{"studlab"}, \code{"effect"}, \code{"ci"},
 \code{"effect.ci"}, \code{"w.fixed"}, and \code{"w.random"}; any other name is looked up
-in the stored study data (for example \code{"tau"} or \code{"time"}). Use \code{FALSE}
-for no columns.}
+in \code{data}, then in the stored study data (for example \code{"tau"} or
+\code{"time"}). Use \code{FALSE} for no columns.}
 
 \item{leftlabs, rightlabs}{Optional column headers.}
 
-\item{weight.study}{Which model's weights the default right column shows:
-\code{"same"} (random if fitted, else fixed), \code{"common"}, or \code{"random"}.}
+\item{weight.study}{Which model's weights the default right column shows
+and the squares are scaled by: \code{"same"} (random if fitted, else fixed),
+\code{"common"}, or \code{"random"}.}
 
 \item{backtransf}{Logical; show ratio measures on the natural scale.}
 
 \item{xlim}{Optional limits of the forest axis, on the displayed scale.}
 
-\item{xlab}{Optional axis label.}
+\item{xlab}{Optional axis label. The default names the measure and, for
+ratio measures, notes the log scale.}
 
 \item{smlab}{Optional label above the forest region.}
 
@@ -79,9 +83,11 @@ axis (for example "Favours experimental").}
 
 \item{hetstat}{Logical; print heterogeneity statistics.}
 
-\item{details}{Logical; print the estimation methods.}
+\item{details}{Logical; print the estimation methods (between-study
+variance estimator, interval method, prediction interval).}
 
-\item{header.line}{Logical; draw a line under the column headers.}
+\item{header.line}{Logical; kept for compatibility (the header rule is
+always drawn).}
 
 \item{digits}{Digits for effects and intervals.}
 
@@ -98,28 +104,53 @@ matching elements of \code{style}.}
 
 \item{minwidth}{Smallest width of the forest panel, as a fraction of the
 plot width (default 0.3). When the text columns leave less, all text is
-shrunk (down to 60\% of \code{cex}) to make room; the axis ticks are thinned
-and the footer lines are wrapped to the plot width. Text is also shrunk
-when the device is too short for one line per row. A narrow device still
-gives a cramped plot: widen it or drop columns.}
+shrunk (down to 60\% of \code{cex}) to make room.}
+
+\item{at}{Optional tick positions, on the displayed scale.}
+
+\item{data}{Optional data frame with one row per study (in the order of the
+fit) holding extra columns to print, for example events and patients per
+arm; name them in \code{leftcols} or \code{rightcols}.}
 
 \item{...}{Unused; kept for compatibility.}
 }
 \value{
 Invisibly, a list with the plotted study rows, pooled rows,
-columns, labels, axis settings and ticks, the footer lines as drawn, the
-text size used, and \code{texty}, the heights (in plot units) of the tick
-labels, axis label, side labels and first footer line.
+columns, labels, axis limits and tick labels, the heterogeneity and
+method lines and the note lines as drawn (\code{footer}), the text size used,
+\code{texty} (heights, in row units, of the tick labels, axis label, side
+labels and first footer line), and \code{layout}, one row per drawn row with
+its kind, values and height \code{y}.
 }
 \description{
-Draws a forest plot with base graphics: one row per study (point estimate,
-confidence interval, and a square whose area is proportional to the study
-weight), pooled diamonds for the fitted models, an optional prediction
-interval bar, text columns on both sides, and heterogeneity statistics.
-Ratio measures are plotted on the log scale and labelled on the natural
-scale. All numbers shown come from the fitted object; nothing is refitted.
+Draws a publication-style forest plot with base graphics: one row per study
+(point estimate, confidence interval, and a square whose area is proportional
+to the study weight), pooled diamonds for the fitted models, an optional
+prediction interval bar, aligned text columns on both sides, and a
+heterogeneity line in small type under the pooled rows. Ratio measures are
+plotted on the log scale with round ticks (for example 0.25, 0.5, 1, 2, 4)
+and labelled on the natural scale. All numbers shown come from the fitted
+object; nothing is refitted.
 }
 \details{
 Study intervals are Wald intervals \verb{yi +/- z * sei} at the fit's \code{level}.
 Pooled intervals and the prediction interval are those stored in the fit.
+Study intervals that run far beyond the pooled results are clipped with an
+arrow; set \code{xlim} or \code{at} to change the axis.
+
+The layout adapts to the device: rows take a fixed share of the height
+(text shrinks when the device is too short, extra height becomes margin),
+and text shrinks when the columns leave the forest panel less than
+\code{minwidth} of the width. A height of about \code{1.5 + 0.25 * rows} inches at
+7 inches wide, where \code{rows} counts studies and pooled rows, gives the
+intended look.
+}
+\examples{
+fit <- metahr(hr = c(0.72, 0.91, 0.64, 0.80, 1.05),
+  lower = c(0.55, 0.78, 0.44, 0.60, 0.80), upper = c(0.94, 1.06, 0.93, 1.07, 1.38),
+  study = paste("Trial", 1:5))
+forest(fit, prediction = TRUE, label.left = "Favours treatment",
+  label.right = "Favours control")
+ev <- data.frame(n = c(210, 480, 150, 320, 260))
+forest(fit, leftcols = c("studlab", "n"), leftlabs = c("Study", "Patients"), data = ev)
 }

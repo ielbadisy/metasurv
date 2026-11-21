@@ -1,5 +1,23 @@
 # metasurv (development version)
 
+## Forest plots redesigned (0.1.0.9005)
+
+- `forest()` for `metasurv` fits, `subgroup()`, `leaveoneout()` and `cumulative()` objects now
+  shares one drawing engine with a journal layout: aligned left text columns and right
+  estimate [95% CI] and weight columns, a bold header and pooled rows only, squares with area
+  proportional to weight, thin CI lines with arrows when clipped, pooled diamonds, the
+  prediction interval as a separate bar, a solid line at the null and a dashed line at the
+  pooled estimate, a log axis with round ticks and optional favours labels, and a small
+  heterogeneity and methods note under the pooled rows. Row height and text size adapt to
+  the number of studies and the column widths, so nothing overlaps or clips.
+- Subgroup forests show bold subgroup headers, indented studies, subtotal diamonds and a
+  test for subgroup differences line.
+- New arguments `at` (tick positions) and `data` (extra study columns for `leftcols` and
+  `rightcols`). Existing arguments keep working. The returned list gains `layout` (one row
+  per drawn row with its kind, estimate, limits, square size and y position).
+- `msurvstyle()` classic theme: darker squares, a blue accent for pooled diamonds and the
+  prediction bar, a new `subtotal` colour, and a default `cex` of 0.75.
+
 ## Changed defaults (0.1.0.9004)
 
 - `metasurv()` now defaults to `hakn = TRUE` (was `FALSE`), so the generic engine and the

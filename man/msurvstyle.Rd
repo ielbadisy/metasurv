@@ -13,8 +13,9 @@ msurvstyle(theme = c("classic", "colour", "mono"), ...)
 \item{theme}{Starting theme: \code{"classic"}, \code{"colour"}, or \code{"mono"}.}
 
 \item{...}{Elements to change. Colours: \code{square} (study squares in
-forests), \code{diamond} (pooled diamonds), \code{predict} (prediction-interval
-bar), \code{border} (outline of diamonds and the prediction bar), \code{ci} (study
+forests), \code{diamond} (overall pooled diamonds), \code{subtotal} (subgroup
+diamonds), \code{predict} (prediction-interval bar), \code{border} (outline of
+white diamonds and prediction bars; coloured ones have none), \code{ci} (study
 interval lines), \code{refline} (null-effect line), \code{poolline} (dashed line
 at the pooled estimate), \code{header} (line under the forest header),
 \code{point} (points in funnel, Baujat, and radial plots), \code{bubble} (bubble
@@ -23,7 +24,8 @@ fill in \code{\link[=bubble]{bubble()}}), \code{band} (confidence band in \code{
 (dashed line at the pooled estimate in \code{\link[=funnel]{funnel()}}), and
 \code{contour} (funnel contour shades: a vector of colours, interpolated as
 needed, or a function of the number of shades). Other elements: \code{lwd}
-(multiplier for all line widths), \code{cex} (text size in forests),
+(multiplier for all line widths), \code{cex} (text size in forests, 0.75 or
+9 pt by default),
 \code{family} (font family, for example \code{"serif"}; \code{""} is the device
 default), \code{font.pooled} (font of pooled rows: 1 plain, 2 bold), and
 \code{ci.format} (a \code{\link[=sprintf]{sprintf()}} format with two \verb{\%s} for the lower and upper
@@ -39,7 +41,7 @@ Builds a style object that controls colours, line widths, text size, font
 family, and the confidence-interval format of every metasurv plot: the
 forest plots (\code{\link[=forest.metasurv]{forest.metasurv()}} and the leave-one-out, cumulative, and
 subgroup forests), \code{\link[=funnel]{funnel()}}, \code{\link[=bubble]{bubble()}}, \code{\link[=baujat]{baujat()}}, and \code{\link[=radial]{radial()}}. The
-default (\code{theme = "classic"}) reproduces the standard grey look, so the
+default (\code{theme = "classic"}) gives a grey and black look with one accent colour, so the
 style only needs to be touched when a different appearance is wanted.
 }
 \details{
@@ -54,7 +56,8 @@ object or a theme name;
 \code{style} is not given.
 }
 
-Themes: \code{"classic"} (grey squares and diamonds, the default), \code{"colour"}
+Themes: \code{"classic"} (grey squares and black lines with one blue accent for
+the pooled diamond, the prediction bar and the pooled line; the default), \code{"colour"}
 (blue and vermilion from the Okabe-Ito palette, readable with the common
 forms of colour-vision deficiency), and \code{"mono"} (black and white, for
 journals that print without grey fills). Any element given in \code{...}

@@ -4,7 +4,7 @@
 #' family, and the confidence-interval format of every metasurv plot: the
 #' forest plots ([forest.metasurv()] and the leave-one-out, cumulative, and
 #' subgroup forests), [funnel()], [bubble()], [baujat()], and [radial()]. The
-#' default (`theme = "classic"`) reproduces the standard grey look, so the
+#' default (`theme = "classic"`) gives a grey and black look with one accent colour, so the
 #' style only needs to be touched when a different appearance is wanted.
 #'
 #' A style is used in one of three ways, from most to least specific:
@@ -17,7 +17,8 @@
 #'    `options(metasurv.style = msurvstyle(...))`, which every plot uses when
 #'    `style` is not given.
 #'
-#' Themes: `"classic"` (grey squares and diamonds, the default), `"colour"`
+#' Themes: `"classic"` (grey squares and black lines with one blue accent for
+#' the pooled diamond, the prediction bar and the pooled line; the default), `"colour"`
 #' (blue and vermilion from the Okabe-Ito palette, readable with the common
 #' forms of colour-vision deficiency), and `"mono"` (black and white, for
 #' journals that print without grey fills). Any element given in `...`
@@ -25,8 +26,9 @@
 #'
 #' @param theme Starting theme: `"classic"`, `"colour"`, or `"mono"`.
 #' @param ... Elements to change. Colours: `square` (study squares in
-#'   forests), `diamond` (pooled diamonds), `predict` (prediction-interval
-#'   bar), `border` (outline of diamonds and the prediction bar), `ci` (study
+#'   forests), `diamond` (overall pooled diamonds), `subtotal` (subgroup
+#'   diamonds), `predict` (prediction-interval bar), `border` (outline of
+#'   white diamonds and prediction bars; coloured ones have none), `ci` (study
 #'   interval lines), `refline` (null-effect line), `poolline` (dashed line
 #'   at the pooled estimate), `header` (line under the forest header),
 #'   `point` (points in funnel, Baujat, and radial plots), `bubble` (bubble
@@ -35,7 +37,8 @@
 #'   (dashed line at the pooled estimate in [funnel()]), and
 #'   `contour` (funnel contour shades: a vector of colours, interpolated as
 #'   needed, or a function of the number of shades). Other elements: `lwd`
-#'   (multiplier for all line widths), `cex` (text size in forests),
+#'   (multiplier for all line widths), `cex` (text size in forests, 0.75 or
+#'   9 pt by default),
 #'   `family` (font family, for example `"serif"`; `""` is the device
 #'   default), `font.pooled` (font of pooled rows: 1 plain, 2 bold), and
 #'   `ci.format` (a [sprintf()] format with two `%s` for the lower and upper
@@ -58,27 +61,27 @@ msurvstyle <- function(theme = c("classic", "colour", "mono"), ...) {
   theme <- match.arg(theme)
   st <- switch(theme,
     classic = list(
-      square = "gray30", diamond = "gray70", predict = "gray85", border = "black",
-      ci = "black", refline = "gray40", poolline = "gray60", header = "gray50",
+      square = "gray25", diamond = "#2B5C8A", subtotal = "gray62", predict = "#A9C1D9",
+      border = "black", ci = "gray15", refline = "gray35", poolline = "#2B5C8A", header = "gray35",
       point = "black", bubble = "gray70", band = "gray60", fit = "black",
       center = "gray30",
       contour = function(n) grDevices::gray(seq(0.55, 0.92, length.out = n))
     ),
     colour = list(
-      square = "#0072B2", diamond = "#D55E00", predict = "#F5C27A", border = "black",
+      square = "#0072B2", diamond = "#D55E00", subtotal = "#F0B48F", predict = "#F5C27A", border = "black",
       ci = "gray20", refline = "gray40", poolline = "#D55E00", header = "gray50",
       point = "#0072B2", bubble = "#56B4E9", band = "#56B4E9", fit = "#D55E00",
       center = "#D55E00", contour = c("#6BAED6", "#EFF6FC")
     ),
     mono = list(
-      square = "black", diamond = "white", predict = "white", border = "black",
+      square = "black", diamond = "black", subtotal = "white", predict = "white", border = "black",
       ci = "black", refline = "black", poolline = "black", header = "black",
       point = "black", bubble = "white", band = "gray80", fit = "black",
       center = "black",
       contour = function(n) grDevices::gray(seq(0.65, 0.95, length.out = n))
     )
   )
-  st <- c(st, list(lwd = 1, cex = 0.9, family = "", font.pooled = 2, ci.format = "[%s; %s]"))
+  st <- c(st, list(lwd = 1, cex = 0.75, family = "", font.pooled = 2, ci.format = "[%s; %s]"))
   changes <- list(...)
   if (length(changes)) {
     if (is.null(names(changes)) || any(names(changes) == "")) {
@@ -97,7 +100,7 @@ msurvstyle <- function(theme = c("classic", "colour", "mono"), ...) {
 }
 
 msurv_check_style <- function(st) {
-  cols <- c("square", "diamond", "predict", "border", "ci", "refline", "poolline",
+  cols <- c("square", "diamond", "subtotal", "predict", "border", "ci", "refline", "poolline",
     "header", "point", "bubble", "band", "fit", "center")
   for (nm in cols) {
     v <- st[[nm]]
