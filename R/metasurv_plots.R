@@ -246,8 +246,8 @@ forest.metasurv <- function(x,
   }
   if (isTRUE(details)) {
     n <- msurv_methodnote(x, prediction)
-    notes <- c(notes, list(n))
-    details_text <- msurv_join(n$pieces, n$sep)$txt
+    notes <- c(notes, n)
+    details_text <- paste(vapply(n, function(m) msurv_join(m$pieces, m$sep)$txt, ""), collapse = ". ")
   }
 
   out <- msurv_forestdraw(lay, cols, notes, log_axis,
@@ -320,8 +320,10 @@ msurv_methodnote <- function(x, prediction) {
       msurv_piece(paste0("tau2: ", x$methodtau), bquote(tau^2 * ": " * .(x$methodtau))),
       msurv_piece(paste0("random-effects CI: ", x$random$ci_method))))
   }
-  if (prediction) pieces <- c(pieces, list(msurv_piece(paste0("prediction: ", x$random$prediction$method))))
-  msurv_note(pieces, "; ")
+  out <- list(msurv_note(pieces, "; "))
+  if (prediction) out <- c(out, list(msurv_note(list(msurv_piece(
+    paste0("Prediction interval: ", x$random$prediction$method))))))
+  out
 }
 
 #' @export
