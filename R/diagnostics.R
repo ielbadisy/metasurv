@@ -409,6 +409,7 @@ trimfill.metasurv <- function(x, side = NULL, estimator = c("L0", "R0"),
   yi <- yi[ix]
   vi <- x$vi[ix]
   k <- length(yi)
+  tol <- 1e-8 * max(abs(yi))
   k0 <- 0
   k0_old <- -1
   iter <- 0
@@ -419,8 +420,7 @@ trimfill.metasurv <- function(x, side = NULL, estimator = c("L0", "R0"),
     if (iter > maxiter) stop("Trim-and-fill did not converge.", call. = FALSE)
     keep <- seq_len(k - k0)
     beta <- unname(center(yi[keep], vi[keep]))
-    yc <- yi - beta
-    rs <- sign(yc) * rank(abs(yc), ties.method = "first")
+    rs <- msurv_tfrank(yi - beta, tol)
     if (estimator == "R0") {
       k0 <- (k - max(-rs[rs < 0])) - 1
       se_k0 <- sqrt(2 * max(0, k0) + 2)
@@ -448,6 +448,17 @@ trimfill.metasurv <- function(x, side = NULL, estimator = c("L0", "R0"),
   structure(list(k0 = k0, se_k0 = se_k0, side = side, estimator = estimator,
     fit = fit, filled = c(rep(FALSE, x$k), rep(TRUE, k0)), original = x,
     model = model), class = "trimfill.metasurv")
+}
+
+# Signed ranks of centred effects. Floating-point noise in the centre (~1e-16, platform dependent)
+# otherwise flips the sign of a study at the centre and breaks mirror-image ties, so a symmetric
+# funnel could yield k0 > 0: deviations below `tol` count as zero and gaps below `tol` as ties
+# (average ranks), which leaves untied data ranked exactly as metafor::trimfill does.
+msurv_tfrank <- function(yc, tol) {
+  yc[abs(yc) < tol] <- 0
+  a <- abs(yc); o <- order(a); g <- integer(length(a))
+  g[o] <- cumsum(c(TRUE, diff(a[o]) > tol))
+  sign(yc) * rank(g)
 }
 
 #' @export
