@@ -161,7 +161,7 @@ msurv_forestdraw <- function(rows, cols, notes = list(), log_axis, xlab, refline
     x <- 0
     for (j in which(side == "left")) { xl[j] <- x; xr[j] <- x + w[[j]][["total"]]; x <- xr[j] + gap }
     f0 <- x
-    x <- 1
+    x <- 1 - 0.6 * gap
     for (j in rev(which(side == "right"))) { xr[j] <- x; xl[j] <- x - w[[j]][["total"]]; x <- xl[j] - gap }
     f1 <- x
     ax <- msurv_forestaxis(rng, log_axis, xlim, at, (f1 - f0) * pin[1], cex)
@@ -217,7 +217,7 @@ msurv_forestdraw <- function(rows, cols, notes = list(), log_axis, xlab, refline
   V <- vt(P, lh(P$cex) / rowin)
   span <- V$top - V$bottom
   pad <- max(0, pin[2] / rowin - span)
-  graphics::plot.window(xlim = c(0, 1), ylim = c(V$bottom - pad / 2, V$top + pad / 2), xaxs = "i", yaxs = "i")
+  graphics::plot.window(xlim = c(0, 1), ylim = c(V$bottom - pad, V$top), xaxs = "i", yaxs = "i")
 
   cex <- P$cex; sm <- cex * MSURV_SMALL; gap <- P$gap; map <- P$map; ax <- P$ax
   y <- V$y; f0 <- P$f0; f1 <- P$f1
@@ -258,11 +258,11 @@ msurv_forestdraw <- function(rows, cols, notes = list(), log_axis, xlab, refline
   # Reference lines: null (solid, to the axis) and pooled estimate (dashed, over the rows).
   marks <- rows$kind %in% c("study", "pooled", "predict")
   if (0 >= ax$lim[1] && 0 <= ax$lim[2]) {
-    graphics::segments(map(0), -0.55, map(0), V$yax, col = st$refline, lwd = 0.8 * lwd)
+    graphics::segments(map(0), -0.55, map(0), V$yax, col = st$refline, lwd = lwd)
   }
   if (!is.null(refline) && refline >= ax$lim[1] && refline <= ax$lim[2]) {
     yb <- min(y[rows$kind == "pooled"], y[marks]) - 0.4
-    graphics::segments(map(refline), -0.55, map(refline), yb, lty = 2, col = st$poolline, lwd = 0.8 * lwd)
+    graphics::segments(map(refline), -0.55, map(refline), yb, lty = 2, col = st$poolline, lwd = 0.7 * lwd)
   }
 
   # Study intervals (arrows when clipped) and squares with area proportional to the weight.

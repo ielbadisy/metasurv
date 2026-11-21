@@ -1,5 +1,12 @@
 # metasurv (development version)
 
+## Forest plot polish (0.1.0.9006)
+
+- `forest()` places spare vertical space below the figure instead of above the header, keeps
+  a right margin after the last column, and writes the prediction interval method as its own
+  note line. The null line is now dark solid and the pooled-estimate line light dashed, so
+  both read when they nearly coincide (`msurvstyle()` `refline` and `poolline` colours).
+
 ## Forest plots redesigned (0.1.0.9005)
 
 - `forest()` for `metasurv` fits, `subgroup()`, `leaveoneout()` and `cumulative()` objects now

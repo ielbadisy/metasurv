@@ -62,20 +62,20 @@ msurvstyle <- function(theme = c("classic", "colour", "mono"), ...) {
   st <- switch(theme,
     classic = list(
       square = "gray25", diamond = "#2B5C8A", subtotal = "gray62", predict = "#A9C1D9",
-      border = "black", ci = "gray15", refline = "gray35", poolline = "#2B5C8A", header = "gray35",
+      border = "black", ci = "gray15", refline = "gray15", poolline = "#7FA3C6", header = "gray35",
       point = "black", bubble = "gray70", band = "gray60", fit = "black",
       center = "gray30",
       contour = function(n) grDevices::gray(seq(0.55, 0.92, length.out = n))
     ),
     colour = list(
       square = "#0072B2", diamond = "#D55E00", subtotal = "#F0B48F", predict = "#F5C27A", border = "black",
-      ci = "gray20", refline = "gray40", poolline = "#D55E00", header = "gray50",
+      ci = "gray20", refline = "gray15", poolline = "#E8A27A", header = "gray50",
       point = "#0072B2", bubble = "#56B4E9", band = "#56B4E9", fit = "#D55E00",
       center = "#D55E00", contour = c("#6BAED6", "#EFF6FC")
     ),
     mono = list(
       square = "black", diamond = "black", subtotal = "white", predict = "white", border = "black",
-      ci = "black", refline = "black", poolline = "black", header = "black",
+      ci = "black", refline = "black", poolline = "gray55", header = "black",
       point = "black", bubble = "white", band = "gray80", fit = "black",
       center = "black",
       contour = function(n) grDevices::gray(seq(0.65, 0.95, length.out = n))
