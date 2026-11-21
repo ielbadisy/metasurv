@@ -8,7 +8,8 @@
   deviations as ties (average ranks). Results on untied data are unchanged and still match
   `metafor::trimfill()`; checked on `dat.bcg`, `dat.egger2001` and other sets.
 - Tests: the generalized DL closed-form check in `metareg()` uses a tolerance of 1e-8 (it differed
-  by 4e-10 relative across BLAS builds).
+  by 4e-10 relative across BLAS builds), and checks tau2 against the closed form at the fitted QE,
+  since (QE - df) / tr(P) magnifies that rounding about 27-fold.
 
 ## Book fixes (0.1.0.9002)
 
