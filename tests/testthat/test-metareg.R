@@ -9,7 +9,7 @@ mr_data <- function() {
 
 test_that("fixed-effect meta-regression is weighted least squares", {
   z <- mr_data()
-  fit <- metasurv(yi = z$yi, vi = z$vi, measure = "Test", model = "fixed")
+  fit <- metasurv(yi = z$yi, vi = z$vi, measure = "Test", model = "fixed", hakn = FALSE)
   mr <- metareg(fit, ~ year, data = z$d)
   X <- cbind(1, z$d$year)
   W <- diag(1 / z$vi)
@@ -56,7 +56,7 @@ test_that("with one moderator the Knapp-Hartung F test is the squared t test", {
 
 test_that("predictions and prediction intervals use the coefficient covariance and tau2", {
   z <- mr_data()
-  fit <- suppressWarnings(metasurv(yi = z$yi, vi = z$vi, measure = "Test"))
+  fit <- suppressWarnings(metasurv(yi = z$yi, vi = z$vi, measure = "Test", hakn = FALSE))
   mr <- metareg(fit, ~ year, data = z$d)
   p <- predict(mr, newmods = 2010)
   x0 <- c(1, 2010)

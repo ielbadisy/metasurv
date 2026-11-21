@@ -187,11 +187,16 @@ baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab =
   st <- msurv_style(style)
   op <- graphics::par(family = st$family, las = 1)
   on.exit(graphics::par(op), add = TRUE)
-  graphics::plot(contribution, influence, pch = 19, col = st$point,
+  lab <- msurv_studlab(studlab, x$study, contribution / max(contribution) + influence / max(influence))
+  # Labels sit above the points: leave headroom so the top one is not cut by the box.
+  ext <- function(v, f) range(v) + c(0, if (any(lab)) f else 0) * diff(range(v))
+  args <- list(x = contribution, y = influence, pch = 19, col = st$point,
     xlab = if (is.null(xlab)) (if (model == "fixed") "Contribution to overall heterogeneity" else
       "Squared Pearson residual") else xlab,
-    ylab = if (is.null(ylab)) "Influence on overall result" else ylab, main = main, ...)
-  lab <- msurv_studlab(studlab, x$study, contribution / max(contribution) + influence / max(influence))
+    ylab = if (is.null(ylab)) "Influence on overall result" else ylab, main = main,
+    xlim = ext(contribution, 0.04), ylim = ext(influence, 0.12))
+  dots <- list(...); args[names(dots)] <- dots
+  do.call(graphics::plot, args)
   lab <- msurv_labels(contribution, influence, x$study, lab, 3, cex.studlab, overlap)
   invisible(data.frame(study = x$study, contribution = contribution, influence = influence,
     labelled = lab))

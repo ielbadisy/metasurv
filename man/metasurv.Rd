@@ -12,7 +12,7 @@ metasurv(
   measure,
   model = c("random", "fixed", "both"),
   methodtau = c("REML", "PM", "DL"),
-  hakn = FALSE,
+  hakn = TRUE,
   adhochakn = TRUE,
   prediction = c("auto", "always", "never"),
   predictiondf = c("k-2", "k-1"),
@@ -46,8 +46,9 @@ metasurv(
 \item{methodtau}{Random-effects heterogeneity estimator. One of \code{"REML"},
 \code{"PM"}, or \code{"DL"}.}
 
-\item{hakn}{Logical; if \code{TRUE}, use a Hartung-Knapp interval for the
-random-effects result.}
+\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.0.9004), use a
+Hartung-Knapp interval for the random-effects result; \code{FALSE} gives the
+Wald interval.}
 
 \item{adhochakn}{Logical; prevent Hartung-Knapp standard errors from being
 smaller than the conventional random-effects standard error.}
@@ -106,31 +107,33 @@ uses a normal quantile by default and \code{t(k - 1)} when the model is fitted
 with \code{test = "t"}, which gives a slightly narrower interval; set
 \code{predictiondf = "k-1"} to reproduce the latter. The
 degrees of freedom used are stored in \code{fit$random$prediction$df}.
-With \code{hakn = TRUE} the prediction interval still uses the conventional SE
-of the mean unless \code{predictionse = "hakn"}. To match the three common
+With \code{hakn = TRUE} (the default) the prediction interval still uses the
+conventional SE of the mean unless \code{predictionse = "hakn"}. To match the three common
 conventions on the same fit:
 \itemize{
 \item metasurv default: \code{t(k - 2)}, conventional SE (Higgins et al. 2009).
 \item \code{metafor::rma(test = "knha")} then \code{predict()}: \code{t(k - 1)}, Knapp-Hartung
-SE; use \verb{hakn = TRUE, adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}.
+SE; use \verb{adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}
+(with the default \code{hakn = TRUE}).
 \item \code{meta::metagen(method.random.ci = "HK")}: \code{t(k - 1)}, conventional SE; use
 \code{predictiondf = "k-1"}.
 }
 
-\strong{Confidence interval of the mean.} \code{metasurv()}, the generic engine,
-defaults to \code{hakn = FALSE} (Wald interval, normal quantile), as
-\code{metafor::rma()} does. The endpoint wrappers \code{\link[=metahr]{metahr()}}, \code{\link[=metarmstdiff]{metarmstdiff()}},
-\code{\link[=metarmstratio]{metarmstratio()}}, \code{\link[=metasurvdiff]{metasurvdiff()}} and \code{\link[=metasurvratio]{metasurvratio()}} default to
-\code{hakn = TRUE} (Hartung-Knapp, t on \code{k - 1} df), the interval recommended
-for random-effects meta-analysis of few trials. In both, \code{adhochakn = TRUE}
+\strong{Confidence interval of the mean.} \code{metasurv()} and the endpoint
+wrappers \code{\link[=metahr]{metahr()}}, \code{\link[=metarmstdiff]{metarmstdiff()}}, \code{\link[=metarmstratio]{metarmstratio()}}, \code{\link[=metasurvdiff]{metasurvdiff()}}
+and \code{\link[=metasurvratio]{metasurvratio()}} all default to \code{hakn = TRUE} (Hartung-Knapp, t on
+\code{k - 1} df), the interval recommended for random-effects meta-analysis of
+few trials (before metasurv 0.1.0.9004, \code{metasurv()} defaulted to the Wald
+interval, \code{hakn = FALSE}, as \code{metafor::rma()} does). \code{adhochakn = TRUE}
 (the default) truncates the Hartung-Knapp variance factor below at 1
 (Knapp and Hartung 2003 ad hoc modification; \code{meta}'s
 \code{adhoc.hakn.ci = "se"}), so the interval is never narrower than the Wald
 one with the same \code{tau2}. \code{metafor::rma(test = "knha")} and
 \code{meta::metagen(method.random.ci = "HK")} use the untruncated factor by
-default; set \code{adhochakn = FALSE} to reproduce them. \code{\link[=metareg]{metareg()}} inherits
-\code{hakn} and \code{adhochakn} from the fit, so a meta-regression of a
-\code{metasurv()} fit reports Wald z tests unless \code{hakn = TRUE} is passed.
+default; set \code{adhochakn = FALSE} to reproduce them, and \code{hakn = FALSE} to
+reproduce \code{metafor::rma()} with its default \code{test = "z"}. \code{\link[=metareg]{metareg()}}
+inherits \code{hakn} and \code{adhochakn} from the fit, so by default it reports
+Knapp-Hartung t and F tests.
 The method actually used is stored in \code{fit$random$ci_method}.
 }
 \references{

@@ -383,14 +383,15 @@ msurv_finalize_fit <- function(fit,
 #'
 #' Fits a survival-native meta-analysis to published hazard-ratio summaries.
 #'
-#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
-#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
-#' on `k - 1` df, with the variance factor truncated below at 1
-#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
-#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
-#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
-#' and the conventional SE by default (`predictiondf`, `predictionse`). See
-#' the Details of [metasurv()].
+#' @details Like the generic [metasurv()], this wrapper defaults to
+#' `hakn = TRUE`: a Hartung-Knapp interval on `k - 1` df, with the variance
+#' factor truncated below at 1 (`adhochakn = TRUE`).
+#' `metafor::rma(test = "knha")` and `meta::metagen(method.random.ci = "HK")`
+#' do not truncate; use `adhochakn = FALSE` to match them. The prediction
+#' interval uses `t(k - 2)` and the conventional SE by default (Higgins et al.
+#' 2009); `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+#' reproduces `predict()` on `metafor::rma(test = "knha")`. See the Details of
+#' [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -504,14 +505,15 @@ metahr <- function(hr = NULL,
 #'
 #' Fits a meta-analysis to restricted mean survival time differences.
 #'
-#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
-#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
-#' on `k - 1` df, with the variance factor truncated below at 1
-#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
-#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
-#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
-#' and the conventional SE by default (`predictiondf`, `predictionse`). See
-#' the Details of [metasurv()].
+#' @details Like the generic [metasurv()], this wrapper defaults to
+#' `hakn = TRUE`: a Hartung-Knapp interval on `k - 1` df, with the variance
+#' factor truncated below at 1 (`adhochakn = TRUE`).
+#' `metafor::rma(test = "knha")` and `meta::metagen(method.random.ci = "HK")`
+#' do not truncate; use `adhochakn = FALSE` to match them. The prediction
+#' interval uses `t(k - 2)` and the conventional SE by default (Higgins et al.
+#' 2009); `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+#' reproduces `predict()` on `metafor::rma(test = "knha")`. See the Details of
+#' [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -623,14 +625,15 @@ metarmstdiff <- function(estimate = NULL,
 #'
 #' Fits a meta-analysis to restricted mean survival time ratios.
 #'
-#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
-#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
-#' on `k - 1` df, with the variance factor truncated below at 1
-#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
-#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
-#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
-#' and the conventional SE by default (`predictiondf`, `predictionse`). See
-#' the Details of [metasurv()].
+#' @details Like the generic [metasurv()], this wrapper defaults to
+#' `hakn = TRUE`: a Hartung-Knapp interval on `k - 1` df, with the variance
+#' factor truncated below at 1 (`adhochakn = TRUE`).
+#' `metafor::rma(test = "knha")` and `meta::metagen(method.random.ci = "HK")`
+#' do not truncate; use `adhochakn = FALSE` to match them. The prediction
+#' interval uses `t(k - 2)` and the conventional SE by default (Higgins et al.
+#' 2009); `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+#' reproduces `predict()` on `metafor::rma(test = "knha")`. See the Details of
+#' [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -744,14 +747,15 @@ metarmstratio <- function(ratio = NULL,
 #'
 #' Fits a meta-analysis to fixed-time survival differences.
 #'
-#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
-#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
-#' on `k - 1` df, with the variance factor truncated below at 1
-#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
-#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
-#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
-#' and the conventional SE by default (`predictiondf`, `predictionse`). See
-#' the Details of [metasurv()].
+#' @details Like the generic [metasurv()], this wrapper defaults to
+#' `hakn = TRUE`: a Hartung-Knapp interval on `k - 1` df, with the variance
+#' factor truncated below at 1 (`adhochakn = TRUE`).
+#' `metafor::rma(test = "knha")` and `meta::metagen(method.random.ci = "HK")`
+#' do not truncate; use `adhochakn = FALSE` to match them. The prediction
+#' interval uses `t(k - 2)` and the conventional SE by default (Higgins et al.
+#' 2009); `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+#' reproduces `predict()` on `metafor::rma(test = "knha")`. See the Details of
+#' [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
@@ -863,14 +867,15 @@ metasurvdiff <- function(estimate = NULL,
 #'
 #' Fits a meta-analysis to fixed-time survival ratios.
 #'
-#' @details Unlike the generic [metasurv()] (default `hakn = FALSE`, Wald
-#' interval), this wrapper defaults to `hakn = TRUE`: a Hartung-Knapp interval
-#' on `k - 1` df, with the variance factor truncated below at 1
-#' (`adhochakn = TRUE`). `metafor::rma(test = "knha")` and
-#' `meta::metagen(method.random.ci = "HK")` do not truncate; use
-#' `adhochakn = FALSE` to match them. The prediction interval uses `t(k - 2)`
-#' and the conventional SE by default (`predictiondf`, `predictionse`). See
-#' the Details of [metasurv()].
+#' @details Like the generic [metasurv()], this wrapper defaults to
+#' `hakn = TRUE`: a Hartung-Knapp interval on `k - 1` df, with the variance
+#' factor truncated below at 1 (`adhochakn = TRUE`).
+#' `metafor::rma(test = "knha")` and `meta::metagen(method.random.ci = "HK")`
+#' do not truncate; use `adhochakn = FALSE` to match them. The prediction
+#' interval uses `t(k - 2)` and the conventional SE by default (Higgins et al.
+#' 2009); `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`
+#' reproduces `predict()` on `metafor::rma(test = "knha")`. See the Details of
+#' [metasurv()].
 #'
 #' @param level Confidence level for the pooled intervals.
 #' @param ci_level Confidence level of the published study-level
