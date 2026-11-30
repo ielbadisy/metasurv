@@ -85,3 +85,17 @@ test_that("bubble plot returns the fitted line", {
   expect_error(msurv_with_test_device(bubble(mr, mod = "nope")), "must be one of")
   expect_silent(msurv_with_test_device(plot(mr)))
 })
+
+test_that("the Knapp-Hartung F test with several moderators matches metafor", {
+  skip_if_not_installed("metafor")
+  set.seed(1)
+  d <- data.frame(v = runif(15, .01, .2), a = rnorm(15), b = rnorm(15), c = rep(0:1, length.out = 15))
+  d$y <- rnorm(15, .2 * d$a, sqrt(d$v + .05))
+  f <- suppressWarnings(metasurv(d$y, sqrt(d$v), measure = "logHR"))
+  for (ad in c(TRUE, FALSE)) {
+    m <- metareg(f, ~ a + b + c, data = d, methodtau = "DL", hakn = TRUE, adhochakn = ad)
+    r <- metafor::rma(y, v, mods = ~ a + b + c, data = d, method = "DL", test = if (ad) "adhoc" else "knha")
+    expect_equal(c(m$QM$statistic, m$QM$p, m$coefficients$p), c(r$QM, r$QMp, r$pval),
+      tolerance = 1e-8, ignore_attr = TRUE)
+  }
+})

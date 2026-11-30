@@ -71,3 +71,10 @@ A data frame with \code{study}, \code{yi}, \code{sei}, \code{vi}, and \code{tau}
 Converts restricted mean survival time differences into standardized
 meta-analytic inputs on the raw difference scale.
 }
+\examples{
+esrmstdiff(experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
+  comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
+  experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),
+  comparator_se = c(0.7, 0.8, 0.8, 0.7, 0.8),
+  tau = 24, time_unit = "months", study = paste("Trial", 1:5))
+}

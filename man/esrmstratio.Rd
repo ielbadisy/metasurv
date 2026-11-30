@@ -38,7 +38,8 @@ esrmstratio(
 
 \item{upper}{Upper confidence limit for \code{ratio}.}
 
-\item{se}{Standard error for \code{log_ratio}.}
+\item{se}{Standard error for \code{log_ratio} (always on the log scale); \code{ratio} with \code{se} and no
+confidence limits is read as \code{log_ratio = log(ratio)}.}
 
 \item{log_ratio}{Log RMST ratio.}
 
@@ -72,4 +73,11 @@ A data frame with \code{study}, \code{yi}, \code{sei}, \code{vi}, and \code{tau}
 \description{
 Converts restricted mean survival time ratios into standardized meta-analytic
 inputs on the log-ratio scale.
+}
+\examples{
+esrmstratio(experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
+  comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
+  experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),
+  comparator_se = c(0.7, 0.8, 0.8, 0.7, 0.8),
+  tau = 24, time_unit = "months", study = paste("Trial", 1:5))
 }

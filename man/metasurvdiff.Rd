@@ -77,7 +77,7 @@ positive.}
 \item{methodtau}{Random-effects heterogeneity estimator. One of \code{"REML"},
 \code{"PM"}, or \code{"DL"}.}
 
-\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.0.9004), use a
+\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.1), use a
 Hartung-Knapp interval for the random-effects result; \code{FALSE} gives the
 Wald interval.}
 
@@ -134,4 +134,11 @@ interval uses \code{t(k - 2)} and the conventional SE by default (Higgins et al.
 2009); \verb{adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}
 reproduces \code{predict()} on \code{metafor::rma(test = "knha")}. See the Details of
 \code{\link[=metasurv]{metasurv()}}.
+}
+\examples{
+metasurvdiff(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+  comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+  experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+  comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+  time = 24, time_unit = "months", study = paste("Trial", 1:5))
 }

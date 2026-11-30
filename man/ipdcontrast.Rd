@@ -23,7 +23,8 @@ ipdcontrast(
 \item{measure}{One of \code{"hr"}, \code{"rmstdiff"} or \code{"survdiff"}.}
 
 \item{experimental}{Value of \code{arm} that identifies the experimental arm.
-Every other value is treated as the comparator.}
+The other arm of the study is the comparator. A study with more than two
+arms stops: keep the two arms to compare.}
 
 \item{tau}{RMST truncation time. One value, or one per study (matched by
 name when \code{tau} is named, otherwise in order of first appearance of each

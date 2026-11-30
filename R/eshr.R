@@ -7,13 +7,13 @@
 #' log-rank p-value with the total number of events and allocation ratio.
 #'
 #' @param hr,lower,upper Reported HR and confidence limits.
-#' @param se,log_hr Reported log-HR standard error and log-HR.
+#' @param se,log_hr Reported log-HR standard error and log-HR. `se` is always on the log scale;
+#'   `hr` with `se` and no confidence limits is read as `log_hr = log(hr)`.
 #' @param oe,v Log-rank observed-minus-expected statistic and its variance.
 #'   The Peto one-step estimate `oe / v` is close to the Cox estimate when the
-#'   hazard ratio is moderate and allocation is balanced, but is biased towards
-#'   larger effects when the hazard ratio is far from 1 or allocation is
-#'   unbalanced (Greenland and Salvan, 1990); prefer a reported HR and CI when
-#'   one is available.
+#'   hazard ratio is moderate and allocation is balanced. Its error grows with
+#'   the effect and with unbalanced allocation, and can be towards or away from
+#'   the null; prefer a reported HR and CI when one is available.
 #' @param logrank_z Signed standard-normal log-rank statistic.
 #' @param p_value Two-sided log-rank p-value. A value reported as a bound (for
 #'   example `p < 0.001`) gives a conservative, too small, absolute z.
@@ -37,6 +37,11 @@
 #'
 #' @return A standardized data frame including `yi`, `sei`, `vi`, extraction
 #'   method, and estimand metadata.
+#' @examples
+#' # reported HR and confidence interval
+#' eshr(hr = 0.76, lower = 0.61, upper = 0.95, outcome = "overall survival")
+#' # log-rank observed minus expected events and its variance
+#' eshr(oe = -5, v = 25, outcome = "overall survival")
 #' @export
 eshr <- function(hr = NULL,
                         lower = NULL,
@@ -98,6 +103,9 @@ eshr <- function(hr = NULL,
     )
   }
 
+  # `se` is always the SE of the log HR, so (`hr`, `se`) without a CI is the direct route
+  rs <- !is.na(hr) & !is.na(se) & is.na(log_hr) & is.na(lower) & is.na(upper)
+  log_hr[rs] <- log(hr[rs]); hr[rs] <- NA
   direct <- !is.na(log_hr) & !is.na(se)
   ci <- !direct & !is.na(hr) & !is.na(lower) & !is.na(upper)
   oe_route <- !direct & !ci & !is.na(oe) & !is.na(v)

@@ -46,7 +46,7 @@ metasurv(
 \item{methodtau}{Random-effects heterogeneity estimator. One of \code{"REML"},
 \code{"PM"}, or \code{"DL"}.}
 
-\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.0.9004), use a
+\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.1), use a
 Hartung-Knapp interval for the random-effects result; \code{FALSE} gives the
 Wald interval.}
 
@@ -92,7 +92,13 @@ truncated when \code{adhochakn = TRUE}; identical to the conventional SE when
 future release.}
 }
 \value{
-A fitted \code{metasurv} object.
+A fitted \code{metasurv} object. Its \code{fixed} and \code{random} elements hold the pooled
+\code{estimate} and \code{se} on the analysis scale, the \code{ci}, the \code{ci_method}, the weights and
+\code{test}, the test of a zero pooled effect: \code{statistic}, \code{df} (\code{Inf} for the Wald z test,
+\code{k - 1} for the Hartung-Knapp t test) and the two-sided \code{pvalue}. \code{random} also holds
+\code{tau2} and the \code{prediction} interval. \code{heterogeneity} holds Q, I2, H2, the Q-profile
+intervals and \code{tau2_method}, the estimator behind its tau2 (DerSimonian-Laird for a
+fixed-effect fit).
 }
 \description{
 Fits fixed-effect and random-effects inverse-variance models to standardized
@@ -123,7 +129,7 @@ SE; use \verb{adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}
 wrappers \code{\link[=metahr]{metahr()}}, \code{\link[=metarmstdiff]{metarmstdiff()}}, \code{\link[=metarmstratio]{metarmstratio()}}, \code{\link[=metasurvdiff]{metasurvdiff()}}
 and \code{\link[=metasurvratio]{metasurvratio()}} all default to \code{hakn = TRUE} (Hartung-Knapp, t on
 \code{k - 1} df), the interval recommended for random-effects meta-analysis of
-few trials (before metasurv 0.1.0.9004, \code{metasurv()} defaulted to the Wald
+few trials (before metasurv 0.1.1, \code{metasurv()} defaulted to the Wald
 interval, \code{hakn = FALSE}, as \code{metafor::rma()} does). \code{adhochakn = TRUE}
 (the default) truncates the Hartung-Knapp variance factor below at 1
 (Knapp and Hartung 2003 ad hoc modification; \code{meta}'s
@@ -135,6 +141,10 @@ reproduce \code{metafor::rma()} with its default \code{test = "z"}. \code{\link[
 inherits \code{hakn} and \code{adhochakn} from the fit, so by default it reports
 Knapp-Hartung t and F tests.
 The method actually used is stored in \code{fit$random$ci_method}.
+}
+\examples{
+metasurv(yi = log(c(0.72, 0.91, 0.64, 1.05, 0.83)), sei = c(0.14, 0.08, 0.19, 0.11, 0.10),
+  study = paste("Trial", 1:5), measure = "Hazard ratio", transform = "exp")
 }
 \references{
 Higgins JPT, Thompson SG, Spiegelhalter DJ (2009). A re-evaluation of

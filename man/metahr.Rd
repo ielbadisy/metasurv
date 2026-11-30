@@ -46,14 +46,14 @@ metahr(
 \arguments{
 \item{hr, lower, upper}{Reported HR and confidence limits.}
 
-\item{se, log_hr}{Reported log-HR standard error and log-HR.}
+\item{se, log_hr}{Reported log-HR standard error and log-HR. \code{se} is always on the log scale;
+\code{hr} with \code{se} and no confidence limits is read as \code{log_hr = log(hr)}.}
 
 \item{oe, v}{Log-rank observed-minus-expected statistic and its variance.
 The Peto one-step estimate \code{oe / v} is close to the Cox estimate when the
-hazard ratio is moderate and allocation is balanced, but is biased towards
-larger effects when the hazard ratio is far from 1 or allocation is
-unbalanced (Greenland and Salvan, 1990); prefer a reported HR and CI when
-one is available.}
+hazard ratio is moderate and allocation is balanced. Its error grows with
+the effect and with unbalanced allocation, and can be towards or away from
+the null; prefer a reported HR and CI when one is available.}
 
 \item{logrank_z}{Signed standard-normal log-rank statistic.}
 
@@ -85,7 +85,7 @@ experimental-versus-comparator scale.}
 \item{methodtau}{Random-effects heterogeneity estimator. One of \code{"REML"},
 \code{"PM"}, or \code{"DL"}.}
 
-\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.0.9004), use a
+\item{hakn}{Logical; if \code{TRUE} (the default since 0.1.1), use a
 Hartung-Knapp interval for the random-effects result; \code{FALSE} gives the
 Wald interval.}
 
@@ -141,4 +141,15 @@ interval uses \code{t(k - 2)} and the conventional SE by default (Higgins et al.
 2009); \verb{adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"}
 reproduces \code{predict()} on \code{metafor::rma(test = "knha")}. See the Details of
 \code{\link[=metasurv]{metasurv()}}.
+}
+\examples{
+fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+  lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+  upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+  study = paste("Trial", 1:6), outcome = "overall survival",
+  experimental = "active", comparator = "control",
+  population = "intention-to-treat", adjusted = FALSE)
+fit
+summary(fit)
+predict(fit, transf = TRUE)
 }

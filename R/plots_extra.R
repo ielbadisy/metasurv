@@ -28,6 +28,13 @@
 #' @param ... Passed to [graphics::plot()].
 #'
 #' @return Invisibly, a list with the plotted data and settings.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' funnel(fit)
+#' funnel(fit, contours = c(0.90, 0.95, 0.99))
 #' @export
 funnel.metasurv <- function(x, model = NULL, contours = NULL, pseudo = TRUE,
                             studlab = FALSE, backtransf = TRUE, xlab = NULL,
@@ -61,11 +68,14 @@ msurv_funnel <- function(x, model = NULL, filled = NULL, contours = NULL, pseudo
 
   graphics::plot(x$yi, x$sei, type = "n", xlim = xr, ylim = c(se_max, 0),
     xaxt = if (log_axis) "n" else "s",
-    xlab = if (is.null(xlab)) (if (log_axis) x$natural_scale else x$analysis_scale) else xlab,
+    xlab = if (is.null(xlab)) sub("^(.)", "\\U\\1", if (log_axis) x$natural_scale else x$analysis_scale,
+      perl = TRUE) else xlab,
     ylab = ylab, main = main, ...)
   if (log_axis) {
     tk <- msurv_axis_ticks(xr, TRUE)
-    graphics::axis(1, at = tk$at, labels = format(tk$labels, trim = TRUE, drop0trailing = TRUE))
+    # per-tick format: a shared format() turns 0.01..100 into scientific notation
+    graphics::axis(1, at = tk$at,
+      labels = vapply(tk$labels, format, "", scientific = FALSE, drop0trailing = TRUE))
   }
   shades <- NULL
   if (!is.null(contours)) {
@@ -222,6 +232,13 @@ msurv_modelnote <- function(fit, model, extra = NULL) {
 NULL
 
 #' @rdname forest.sequence
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' forest(leaveoneout(fit))
+#' forest(cumulative(fit))
 #' @export
 forest.leaveoneout.metasurv <- function(x, backtransf = TRUE, digits = 2, xlab = NULL, ...) {
   fit <- attr(x, "fit")

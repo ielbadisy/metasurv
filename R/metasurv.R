@@ -32,6 +32,12 @@ msurv_resolve_precision <- function(sei, vi, n) {
   list(sei = sei, vi = vi)
 }
 
+# Test of H0: mu = 0. df = Inf gives the Wald z test; finite df the Hartung-Knapp t test.
+msurv_test <- function(estimate, se, df = Inf) {
+  stat <- estimate / se
+  list(statistic = stat, df = df, pvalue = 2 * stats::pt(abs(stat), df, lower.tail = FALSE))
+}
+
 msurv_fit_fixed <- function(yi, vi, level) {
   weights <- 1 / vi
   estimate <- sum(weights * yi) / sum(weights)
@@ -45,7 +51,8 @@ msurv_fit_fixed <- function(yi, vi, level) {
     ci = ci,
     weights = weights,
     weight_percent = 100 * weights / sum(weights),
-    ci_method = "Wald"
+    ci_method = "Wald",
+    test = msurv_test(estimate, se)
   )
 }
 
@@ -141,7 +148,8 @@ msurv_fit_random <- function(yi, vi, level, methodtau, hakn, adhochakn,
     hk_se <- sqrt(q / sum(weights))
     conventional_se <- sqrt(1 / sum(weights))
     se <- if (adhochakn) max(hk_se, conventional_se) else hk_se
-    crit <- stats::qt((1 + level) / 2, df = length(yi) - 1L)
+    df <- length(yi) - 1L
+    crit <- stats::qt((1 + level) / 2, df = df)
     ci_method <- if (adhochakn && conventional_se > hk_se) {
       "Modified Hartung-Knapp"
     } else {
@@ -149,6 +157,7 @@ msurv_fit_random <- function(yi, vi, level, methodtau, hakn, adhochakn,
     }
   } else {
     se <- sqrt(1 / sum(weights))
+    df <- Inf
     crit <- stats::qnorm((1 + level) / 2)
     ci_method <- "Wald"
   }
@@ -182,6 +191,7 @@ msurv_fit_random <- function(yi, vi, level, methodtau, hakn, adhochakn,
     weights = weights,
     weight_percent = 100 * weights / sum(weights),
     ci_method = ci_method,
+    test = msurv_test(estimate, se, df),
     prediction = prediction
   )
 }
@@ -301,7 +311,7 @@ msurv_transform_result <- function(result, transform) {
 #' wrappers [metahr()], [metarmstdiff()], [metarmstratio()], [metasurvdiff()]
 #' and [metasurvratio()] all default to `hakn = TRUE` (Hartung-Knapp, t on
 #' `k - 1` df), the interval recommended for random-effects meta-analysis of
-#' few trials (before metasurv 0.1.0.9004, `metasurv()` defaulted to the Wald
+#' few trials (before metasurv 0.1.1, `metasurv()` defaulted to the Wald
 #' interval, `hakn = FALSE`, as `metafor::rma()` does). `adhochakn = TRUE`
 #' (the default) truncates the Hartung-Knapp variance factor below at 1
 #' (Knapp and Hartung 2003 ad hoc modification; `meta`'s
@@ -334,7 +344,7 @@ msurv_transform_result <- function(result, transform) {
 #' @param model One of `"fixed"`, `"random"`, or `"both"`.
 #' @param methodtau Random-effects heterogeneity estimator. One of `"REML"`,
 #'   `"PM"`, or `"DL"`.
-#' @param hakn Logical; if `TRUE` (the default since 0.1.0.9004), use a
+#' @param hakn Logical; if `TRUE` (the default since 0.1.1), use a
 #'   Hartung-Knapp interval for the random-effects result; `FALSE` gives the
 #'   Wald interval.
 #' @param adhochakn Logical; prevent Hartung-Knapp standard errors from being
@@ -365,7 +375,16 @@ msurv_transform_result <- function(result, transform) {
 #' @param notes Character vector of endpoint-specific notes.
 #' @param warnings Character vector of endpoint-specific warnings.
 #'
-#' @return A fitted `metasurv` object.
+#' @return A fitted `metasurv` object. Its `fixed` and `random` elements hold the pooled
+#'   `estimate` and `se` on the analysis scale, the `ci`, the `ci_method`, the weights and
+#'   `test`, the test of a zero pooled effect: `statistic`, `df` (`Inf` for the Wald z test,
+#'   `k - 1` for the Hartung-Knapp t test) and the two-sided `pvalue`. `random` also holds
+#'   `tau2` and the `prediction` interval. `heterogeneity` holds Q, I2, H2, the Q-profile
+#'   intervals and `tau2_method`, the estimator behind its tau2 (DerSimonian-Laird for a
+#'   fixed-effect fit).
+#' @examples
+#' metasurv(yi = log(c(0.72, 0.91, 0.64, 1.05, 0.83)), sei = c(0.14, 0.08, 0.19, 0.11, 0.10),
+#'   study = paste("Trial", 1:5), measure = "Hazard ratio", transform = "exp")
 #' @export
 metasurv <- function(yi,
                        sei = NULL,
@@ -419,6 +438,7 @@ metasurv <- function(yi,
   # with the DerSimonian-Laird moment estimate, so I^2 = (Q - df) / Q.
   tau2 <- msurv_tau2(yi, precision$vi, if (model == "fixed") "DL" else methodtau)
   heterogeneity <- msurv_heterogeneity(yi, precision$vi, tau2, level)
+  heterogeneity$tau2_method <- if (model == "fixed") "DL" else methodtau
   fixed <- NULL
   random <- NULL
 
@@ -433,8 +453,10 @@ metasurv <- function(yi,
     )
     if (n < 5L) {
       small_k <- paste0(
-        "Only ", n, " studies are available. Heterogeneity is highly uncertain; ",
-        "modified Hartung-Knapp inference may be strongly conservative, and ",
+        "Only ", n, if (n == 1L) " study is" else " studies are", " available. ",
+        "Heterogeneity is highly uncertain; ",
+        if (hakn) "Hartung-Knapp inference may be strongly conservative, and "
+        else "the Wald interval may be too narrow, and ",
         "non-significance is not evidence of no effect."
       )
       warning(small_k, call. = FALSE)
@@ -445,6 +467,10 @@ metasurv <- function(yi,
           "studies were available. Use `prediction = \"always\"` only for an ",
           "explicit sensitivity analysis."
         )
+        warning(prediction_note, call. = FALSE)
+        warnings <- unique(c(warnings, prediction_note))
+      } else if (prediction == "always" && n < 3L) {
+        prediction_note <- "A prediction interval needs at least three studies; none was computed."
         warning(prediction_note, call. = FALSE)
         warnings <- unique(c(warnings, prediction_note))
       }

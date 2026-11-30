@@ -1,13 +1,63 @@
-# metasurv (development version)
+# metasurv 0.1.1
 
-## Forest plot polish (0.1.0.9006)
+## Statistical audit
+
+- New `metacurve()` pools the RMST or survival difference from individual data at each
+  horizon of a grid (default: 40 horizons up to `commontau()`), with the same model at every
+  horizon; `plot()` draws the pooled curve with its pointwise confidence band (Wei et al.
+  2015, Figures 3 and 5).
+- New `survcurve()` pools the survival curve of each arm separately at chosen times, with the
+  distribution-free method of Combescure et al. (2014), with the between-trial covariance of
+  Jackson et al. (2010, checked against their equations), checked against
+  `RISCA::survival.summary()`; `plot()` adds the trial estimates and numbers at risk. It
+  describes absolute survival and gives no comparison of the arms. `?survcurve` reports its
+  bias with many short intervals and its low coverage with few heterogeneous trials.
+- `ipdcontrast()` (and so `metacurve()`) and `survcurve()` now stop when a study has more than
+  two arms or a missing arm or study label. Before, `ipdcontrast()` and `metacurve()` merged
+  every arm other than `experimental` into the comparator without warning.
+- Fits now report the test of a zero pooled effect: `fit$fixed$test` and `fit$random$test`
+  hold the statistic, its df (`Inf` for the Wald z test, `k - 1` for the Hartung-Knapp t
+  test) and the two-sided p-value, matching `metafor::rma()` (`test = "z"`, `"knha"`,
+  `"adhoc"`). `print()` and `summary()` show it; p-values below 0.0001 print as `< 0.0001`.
+- `metarmstratio()` kept only the truncation-time warning and dropped the estimand-contract
+  warnings (unspecified or allowed-incompatible fields). It now records both, like the other
+  wrappers.
+- `ipdcontrast()` accepts the status codings of `survival::Surv()` (0/1, `FALSE`/`TRUE`,
+  1/2). With 1/2 coding the RMST and survival contrasts used to treat censored patients as
+  events. Missing `time` or `status` is an error.
+- `esrmstdiff()` and `esrmstratio()` reject an arm-level RMST larger than `tau`.
+- `heterogeneity$tau2_method` names the estimator behind the reported tau2 (DerSimonian-Laird
+  for `model = "fixed"`).
+- `prediction = "always"` with fewer than three studies warns that no interval was computed.
+  The small-k warning names the interval actually used.
+- `trimfill(estimator = "R0")` counted the rightmost run of positive ranks wrongly when
+  effects were tied (average ranks), which is common with rounded HRs, and could stop with
+  an error. R0 now agrees with `metafor::trimfill()` (0 disagreements in 1,200 simulated
+  sets of rounded HRs, against 100 before).
+- `metareg()` on a fixed-effect fit inherited `hakn = TRUE` and reported Knapp-Hartung t
+  tests. Fixed-effect meta-regression now uses Wald z and chi-squared tests, as in
+  `metafor::rma(method = "EE")`, and reports `I2 = max(0, (QE - df) / QE)`. Its pseudo-`R2`
+  is 0 rather than `NA` when the intercept-only `tau2` is 0.
+- `eshr(hr =, se =)`, `esrmstratio(ratio =, se =)` and `essurvratio(ratio =, se =)` accept a
+  natural-scale ratio with the SE of its log (no CI) and read it as the direct route.
+- `reconstructkm()` warns when the digitised drops leave fewer patients at risk than the
+  published risk table, instead of silently continuing from the smaller number.
+- The help page of every function has an example, and the README and the getting-started
+  vignette show `metacurve()` and `survcurve()`. `predict()` on a fit now prints the interval
+  and its method instead of a raw list; the returned object is unchanged.
+- `bubble(studlab = TRUE)` draws the study labels above the bubbles instead of over them.
+- New simulation study `dev/validation/simulations/sim_full.R` (96 scenarios, 1000
+  meta-analyses each): every endpoint and HR extraction route, three tau2 estimators and
+  three interval methods.
+
+## Forest plot polish
 
 - `forest()` places spare vertical space below the figure instead of above the header, keeps
   a right margin after the last column, and writes the prediction interval method as its own
   note line. The null line is now dark solid and the pooled-estimate line light dashed, so
   both read when they nearly coincide (`msurvstyle()` `refline` and `poolline` colours).
 
-## Forest plots redesigned (0.1.0.9005)
+## Forest plots redesigned
 
 - `forest()` for `metasurv` fits, `subgroup()`, `leaveoneout()` and `cumulative()` objects now
   shares one drawing engine with a journal layout: aligned left text columns and right
@@ -25,7 +75,7 @@
 - `msurvstyle()` classic theme: darker squares, a blue accent for pooled diamonds and the
   prediction bar, a new `subtotal` colour, and a default `cex` of 0.75.
 
-## Changed defaults (0.1.0.9004)
+## Changed defaults
 
 - `metasurv()` now defaults to `hakn = TRUE` (was `FALSE`), so the generic engine and the
   endpoint wrappers (`metahr()`, `metarmstdiff()`, `metarmstratio()`, `metasurvdiff()`,
@@ -42,7 +92,7 @@
   `predict()` on `metafor::rma(test = "knha")`:
   `adhochakn = FALSE, predictiondf = "k-1", predictionse = "hakn"`.
 
-## Plot fixes (0.1.0.9004)
+## Plot fixes
 
 - `funnel()` no longer draws an automatic title (`main = NULL` by default), like `bubble()`,
   `baujat()` and `radial()`.
@@ -52,7 +102,7 @@
 - `baujat()`: when points are labelled, the axis limits leave headroom so the label of the
   top point is no longer cut by the plot border; `xlim`/`ylim` in `...` still override.
 
-## CI fixes (0.1.0.9003)
+## CI fixes
 
 - Bug fix: `trimfill()` counted floating-point noise in the centre (about 1e-16, platform
   dependent) as a real deviation, so a perfectly symmetric funnel could impute 2 studies on some
@@ -63,7 +113,7 @@
   by 4e-10 relative across BLAS builds), and checks tau2 against the closed form at the fitted QE,
   since (QE - df) / tr(P) magnifies that rounding about 27-fold.
 
-## Book fixes (0.1.0.9002)
+## Book fixes
 
 - `metarmstratio()`, `metasurvratio()` (and `esrmstratio()`, `essurvratio()`,
   `metarmstdiff()`, `metasurvdiff()`) accept an arm SE of 0 (no events before
@@ -101,7 +151,7 @@
   endpoint wrappers `hakn = TRUE`, all with `adhochakn = TRUE` (truncated
   Hartung-Knapp factor), and how to match metafor and meta.
 
-## Book fixes (0.1.0.9001)
+## Book fixes
 
 - `forest()`, `funnel()`, `trimfill()`, `baujat()` and `radial()` no longer
   break metafor when metasurv is attached after it: each is a generic with a

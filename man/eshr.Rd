@@ -34,14 +34,14 @@ eshr(
 \arguments{
 \item{hr, lower, upper}{Reported HR and confidence limits.}
 
-\item{se, log_hr}{Reported log-HR standard error and log-HR.}
+\item{se, log_hr}{Reported log-HR standard error and log-HR. \code{se} is always on the log scale;
+\code{hr} with \code{se} and no confidence limits is read as \code{log_hr = log(hr)}.}
 
 \item{oe, v}{Log-rank observed-minus-expected statistic and its variance.
 The Peto one-step estimate \code{oe / v} is close to the Cox estimate when the
-hazard ratio is moderate and allocation is balanced, but is biased towards
-larger effects when the hazard ratio is far from 1 or allocation is
-unbalanced (Greenland and Salvan, 1990); prefer a reported HR and CI when
-one is available.}
+hazard ratio is moderate and allocation is balanced. Its error grows with
+the effect and with unbalanced allocation, and can be towards or away from
+the null; prefer a reported HR and CI when one is available.}
 
 \item{logrank_z}{Signed standard-normal log-rank statistic.}
 
@@ -83,4 +83,10 @@ ratios and sampling variances. Supported routes are a reported log-HR and
 SE, an HR and confidence interval, log-rank observed-minus-expected (\code{oe})
 and variance (\code{v}), a signed log-rank statistic and \code{v}, or a two-sided
 log-rank p-value with the total number of events and allocation ratio.
+}
+\examples{
+# reported HR and confidence interval
+eshr(hr = 0.76, lower = 0.61, upper = 0.95, outcome = "overall survival")
+# log-rank observed minus expected events and its variance
+eshr(oe = -5, v = 25, outcome = "overall survival")
 }

@@ -34,6 +34,13 @@ infinite precision. The test has low power with fewer than about ten
 studies, and for hazard ratios the standard error is correlated with the
 log hazard ratio itself, which can inflate the false-positive rate.
 }
+\examples{
+fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+  lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+  upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+  study = paste("Trial", 1:6), outcome = "overall survival")
+eggertest(fit)
+}
 \references{
 Egger M, Davey Smith G, Schneider M, Minder C (1997). Bias in
 meta-analysis detected by a simple, graphical test. BMJ 315, 629-634.

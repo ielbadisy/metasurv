@@ -19,7 +19,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Imad El Badisy \email{elbadisyimad@gmail.com}
+\strong{Maintainer}: Imad El Badisy \email{elbadisyimad@gmail.com} (\href{https://orcid.org/0000-0003-4848-4895}{ORCID})
 
 }
 \keyword{internal}

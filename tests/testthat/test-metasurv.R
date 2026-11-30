@@ -115,3 +115,10 @@ test_that("metasurv methods back-transform ratio measures correctly", {
   expect_true(pred$interval[1] < pred$interval[2])
   expect_equal(length(fitted(fit, transf = TRUE)), 3)
 })
+
+test_that("predict() prints the interval and its method and returns the object unchanged", {
+  p <- predict(metasurv(log(c(.7, .9, .6, 1.1, .8)), sei = rep(.1, 5), study = 1:5, measure = "HR", transform = "exp"),
+    transf = TRUE)
+  expect_output(print(p), sprintf("Prediction interval: \\[%.4f, %.4f\\]\nMethod: Higgins", p$interval[1], p$interval[2]))
+  expect_named(unclass(p), c("interval", "method", "df"))
+})

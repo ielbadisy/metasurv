@@ -139,7 +139,7 @@ msurv_rma <- function(yi, vi, X, methodtau, hakn, adhochakn, level, btt = NULL) 
     weights = w, residuals = fit$e, fitted = drop(X %*% fit$b),
     s2 = s2, df = df, crit = crit,
     QE = QE, QE_df = k - p, QE_p = stats::pchisq(QE, k - p, lower.tail = FALSE),
-    I2 = if (methodtau == "FE") NA_real_ else 100 * tau2 / (tau2 + typical),
+    I2 = if (methodtau == "FE") max(0, 100 * (QE - (k - p)) / QE) else 100 * tau2 / (tau2 + typical),
     QM = qm
   )
 }
@@ -180,12 +180,14 @@ msurv_build_mods <- function(mods, data, k) {
 #' estimates with weights `1 / (vi + tau2)`. With `hakn = TRUE` the covariance
 #' matrix is multiplied by `s2 = sum(w e^2) / (k - p)` (Knapp and Hartung
 #' 2003), truncated below at 1 when `adhochakn = TRUE`, and tests use the t
-#' and F distributions on `k - p` degrees of freedom.
+#' and F distributions on `k - p` degrees of freedom. A fixed-effect meta-regression
+#' (`model = "fixed"`) always uses Wald z and chi-squared tests.
 #'
 #' Reported alongside the coefficients: the omnibus test of the moderators
 #' (`QM`), the test for residual heterogeneity (`QE`), residual `I2`, and the
 #' pseudo-`R2`, the proportional reduction in `tau2` relative to the
-#' intercept-only model fitted with the same estimator.
+#' intercept-only model fitted with the same estimator (0 when that `tau2` is 0, as in
+#' `metafor`). For a fixed-effect model `I2` is `max(0, (QE - df) / QE)`.
 #'
 #' Meta-regression is observational at the study level: an association between
 #' a moderator and the effect does not show that the moderator modifies the
@@ -243,13 +245,15 @@ metareg <- function(x, mods, data = NULL, model = NULL,
     if (any(btt < 1L | btt > p)) stop("`btt` must index model coefficients.", call. = FALSE)
   }
   method_used <- if (model == "fixed") "FE" else methodtau
+  # Knapp-Hartung rescales a random-effects variance; a fixed-effect model keeps Wald z tests
+  if (model == "fixed") hakn <- adhochakn <- FALSE
   res <- msurv_rma(x$yi, x$vi, X, method_used, hakn, adhochakn, level, btt)
 
   R2 <- NA_real_
   if (model == "random") {
     tau2_0 <- msurv_tau2_x(x$yi, x$vi, matrix(1, x$k, 1, dimnames = list(NULL, "(Intercept)")),
       methodtau)
-    if (tau2_0 > 0) R2 <- max(0, 100 * (tau2_0 - res$tau2) / tau2_0)
+    R2 <- if (tau2_0 > 0) max(0, 100 * (tau2_0 - res$tau2) / tau2_0) else 0
   }
 
   structure(c(res, list(
@@ -314,6 +318,13 @@ residuals.metareg <- function(object, ...) stats::setNames(object$residuals, obj
 #' @param ... Unused.
 #' @return A data frame with `pred`, `se`, `lower`, `upper`, `pi_lower`, and
 #'   `pi_upper`.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' mr <- metareg(fit, ~ year, data = data.frame(year = c(2004, 2008, 2010, 2015, 2003, 2019)))
+#' predict(mr, newmods = c(2005, 2015), transf = TRUE)
 #' @export
 predict.metareg <- function(object, newmods = NULL, transf = FALSE, ...) {
   if (is.null(newmods)) {
@@ -347,6 +358,13 @@ predict.metareg <- function(object, newmods = NULL, transf = FALSE, ...) {
 #' @param x Object to plot.
 #' @param ... Passed to methods.
 #' @return Invisibly, the plotted data.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' mr <- metareg(fit, ~ year, data = data.frame(year = c(2004, 2008, 2010, 2015, 2003, 2019)))
+#' bubble(mr)
 #' @export
 bubble <- function(x, ...) UseMethod("bubble")
 
@@ -376,6 +394,13 @@ bubble <- function(x, ...) UseMethod("bubble")
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
 #' @param ... Passed to [graphics::plot()].
 #' @return Invisibly, a list with the plotted points and fitted line.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' mr <- metareg(fit, ~ year, data = data.frame(year = c(2004, 2008, 2010, 2015, 2003, 2019)))
+#' bubble(mr, pi = TRUE, studlab = TRUE)
 #' @export
 bubble.metareg <- function(x, mod = 1L, ci = TRUE, pi = FALSE, studlab = FALSE,
                            backtransf = TRUE, xlab = NULL, ylab = NULL, main = NULL,
@@ -419,8 +444,10 @@ bubble.metareg <- function(x, mod = 1L, ci = TRUE, pi = FALSE, studlab = FALSE,
       col = grDevices::adjustcolor(st$band, 0.3), border = NA)
   }
   graphics::lines(grid, pr$pred, lwd = 2 * lwd, col = st$fit)
-  graphics::points(xv, x$yi, pch = 21, bg = col.points, cex = 0.8 + 3.2 * size)
-  if (studlab) graphics::text(xv, x$yi, x$study, pos = 3, cex = 0.7)
+  cex <- 0.8 + 3.2 * size
+  graphics::points(xv, x$yi, pch = 21, bg = col.points, cex = cex)
+  # a pch 21 circle has radius 0.375 * cex character heights, so labels start above it; xpd keeps edge labels whole
+  if (studlab) graphics::text(xv, x$yi + (0.375 * cex + 0.45) * graphics::par("cxy")[2], x$study, cex = 0.7, xpd = NA)
   invisible(list(type = "bubble", mod = mod_names[j], x = xv, yi = x$yi,
     weights = x$weights, line = data.frame(mod = grid, pr)))
 }

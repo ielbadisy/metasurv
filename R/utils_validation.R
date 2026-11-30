@@ -156,6 +156,9 @@ msurv_standardize_log_ratio <- function(ratio = NULL,
   log_ratio <- as.numeric(msurv_recycle_or_fail(log_ratio, n, log_name))
   study <- msurv_prepare_study(study, n)
   level <- msurv_prepare_level(level, n)
+  # a natural-scale ratio with the SE of its log (no CI) is the direct input in disguise
+  rs <- !is.na(ratio) & !is.na(se) & is.na(log_ratio) & is.na(lower) & is.na(upper)
+  log_ratio[rs] <- log(ratio[rs]); ratio[rs] <- NA
 
   metadata_out <- lapply(names(metadata), function(name) {
     metadata[[name]]
@@ -719,4 +722,12 @@ msurv_deprecated_arg <- function(new, old, newname, oldname) {
   warning(sprintf("`%s` is deprecated; use `%s` instead.", oldname, newname),
     call. = FALSE)
   old
+}
+
+# An arm-level RMST is an area under S(t) <= 1 on [0, tau], so it cannot exceed tau.
+msurv_check_rmst_le_tau <- function(e, c, tau) {
+  if (is.null(e) || is.null(tau)) return(invisible())
+  bad <- (e > tau | c > tau) %in% TRUE
+  if (any(bad)) stop("Arm-level RMST exceeds `tau` in row(s) ", paste(which(bad), collapse = ", "),
+    "; an RMST cannot be larger than its truncation time.", call. = FALSE)
 }

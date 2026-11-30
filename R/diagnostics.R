@@ -33,6 +33,12 @@ msurv_row_summary <- function(fit, model) {
 #' @return A data frame of class `leaveoneout.metasurv`: the omitted study,
 #'   the pooled estimate, its SE and confidence interval (analysis scale),
 #'   `tau2`, `I2`, and Cochran's Q of each refit.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' leaveoneout(fit)
 #' @export
 leaveoneout <- function(x, model = NULL) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
@@ -60,6 +66,12 @@ leaveoneout <- function(x, model = NULL) {
 #' @param model Model to refit; defaults to random effects when available.
 #' @return A data frame of class `cumulative.metasurv` with the added study and
 #'   the pooled estimate, SE, interval, `tau2`, `I2`, and Q after each step.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' cumulative(fit, order = c(3, 1, 5, 2, 6, 4))
 #' @export
 cumulative <- function(x, order = NULL, model = NULL) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
@@ -97,6 +109,14 @@ cumulative <- function(x, order = NULL, model = NULL) {
 #' @return An object of class `subgroup.metasurv` with the per-subgroup
 #'   summaries (`groups`), the per-subgroup fits (`fits`), and the test for
 #'   subgroup differences (`test`). Use [forest()] to plot it.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' sg <- subgroup(fit, rep(c("early", "late"), each = 3))
+#' sg
+#' forest(sg)
 #' @export
 subgroup <- function(x, group, model = NULL) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
@@ -171,6 +191,12 @@ print.subgroup.metasurv <- function(x, digits = 3, ...) {
 #'   for exploring heterogeneity in meta-analyses: application to a
 #'   meta-analysis of 65 trials. Statistics in Medicine 21, 2641-2652.
 #' @rdname baujat
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' baujat(fit)
 #' @export
 baujat.metasurv <- function(x, model = NULL, studlab = TRUE, xlab = NULL, ylab = NULL,
                    main = NULL, style = NULL, overlap = FALSE, cex.studlab = 0.7, ...) {
@@ -259,6 +285,12 @@ msurv_labels <- function(x, y, labs, keep, pos, cex, overlap) {
 #'   estimated odds ratios from several clinical trials. Statistics in
 #'   Medicine 7, 889-894.
 #' @rdname radial
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' radial(fit)
 #' @export
 radial.metasurv <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab = NULL,
                    main = NULL, style = NULL, overlap = FALSE, cex.studlab = 0.7, ...) {
@@ -312,6 +344,12 @@ radial.metasurv <- function(x, model = NULL, studlab = FALSE, xlab = NULL, ylab 
 #'   freedom, p-value, slope, and limit estimate.
 #' @references Egger M, Davey Smith G, Schneider M, Minder C (1997). Bias in
 #'   meta-analysis detected by a simple, graphical test. BMJ 315, 629-634.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' eggertest(fit)
 #' @export
 eggertest <- function(x, model = c("lm", "rma")) {
   if (!inherits(x, "metasurv")) stop("`x` must be a fitted `metasurv` object.", call. = FALSE)
@@ -387,6 +425,14 @@ print.eggertest <- function(x, digits = 4, ...) {
 #'   meta-analysis. Biometrics 56, 455-463.
 #' @rdname trimfill
 #' @method trimfill metasurv
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' tf <- trimfill(fit)
+#' tf
+#' funnel(tf)
 #' @export
 trimfill.metasurv <- function(x, side = NULL, estimator = c("L0", "R0"),
                               maxiter = 100, ...) {
@@ -427,7 +473,9 @@ trimfill.metasurv <- function(x, side = NULL, estimator = c("L0", "R0"),
     beta <- unname(center(yi[keep], vi[keep]))
     rs <- msurv_tfrank(yi - beta, tol)
     if (estimator == "R0") {
-      k0 <- (k - max(-rs[rs < 0])) - 1
+      # R0 = length of the rightmost run of positive ranks - 1 (Duval & Tweedie 2000); counting
+      # ranks above the largest negative one keeps that meaning under average (tied) ranks
+      k0 <- sum(abs(rs) > max(0, -rs[rs < 0])) - 1
       se_k0 <- sqrt(2 * max(0, k0) + 2)
     } else {
       sr <- sum(rs[rs > 0])

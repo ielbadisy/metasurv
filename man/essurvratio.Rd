@@ -38,7 +38,8 @@ essurvratio(
 
 \item{upper}{Upper confidence limit for \code{ratio}.}
 
-\item{se}{Standard error for \code{log_ratio}.}
+\item{se}{Standard error for \code{log_ratio} (always on the log scale); \code{ratio} with \code{se} and no
+confidence limits is read as \code{log_ratio = log(ratio)}.}
 
 \item{log_ratio}{Log fixed-time survival ratio.}
 
@@ -72,4 +73,11 @@ A data frame with \code{study}, \code{yi}, \code{sei}, \code{vi}, and \code{time
 \description{
 Converts fixed-time survival ratios into standardized meta-analytic inputs on
 the log-ratio scale.
+}
+\examples{
+essurvratio(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+  comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+  experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+  comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+  time = 24, time_unit = "months", study = paste("Trial", 1:5))
 }

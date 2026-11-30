@@ -24,6 +24,12 @@
 #' @param study_id,comparison_id,shared_control_id,effect_id Dependence metadata.
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `tau`.
+#' @examples
+#' esrmstdiff(experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
+#'   comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
+#'   experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),
+#'   comparator_se = c(0.7, 0.8, 0.8, 0.7, 0.8),
+#'   tau = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 esrmstdiff <- function(estimate = NULL,
                                lower = NULL,
@@ -64,6 +70,7 @@ esrmstdiff <- function(estimate = NULL,
   ))
 
   tau <- msurv_prepare_positive_numeric(tau, n, "tau", required = FALSE)
+  msurv_check_rmst_le_tau(experimental_estimate, comparator_estimate, tau)
 
   dat <- msurv_standardize_raw_effect(
     estimate = estimate,
@@ -90,7 +97,8 @@ esrmstdiff <- function(estimate = NULL,
 #' @param ratio RMST ratio on the natural scale.
 #' @param lower Lower confidence limit for `ratio`.
 #' @param upper Upper confidence limit for `ratio`.
-#' @param se Standard error for `log_ratio`.
+#' @param se Standard error for `log_ratio` (always on the log scale); `ratio` with `se` and no
+#'   confidence limits is read as `log_ratio = log(ratio)`.
 #' @param log_ratio Log RMST ratio.
 #' @param tau Optional RMST truncation time for each study.
 #' @param study Optional study labels.
@@ -108,6 +116,12 @@ esrmstdiff <- function(estimate = NULL,
 #' @param study_id,comparison_id,shared_control_id,effect_id Dependence metadata.
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `tau`.
+#' @examples
+#' esrmstratio(experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
+#'   comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
+#'   experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),
+#'   comparator_se = c(0.7, 0.8, 0.8, 0.7, 0.8),
+#'   tau = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 esrmstratio <- function(ratio = NULL,
                                 lower = NULL,
@@ -158,6 +172,7 @@ esrmstratio <- function(ratio = NULL,
   ))
 
   tau <- msurv_prepare_positive_numeric(tau, n, "tau", required = FALSE)
+  msurv_check_rmst_le_tau(experimental_estimate, comparator_estimate, tau)
 
   dat <- msurv_standardize_log_ratio(
     ratio = ratio,
@@ -203,6 +218,12 @@ esrmstratio <- function(ratio = NULL,
 #' @param study_id,comparison_id,shared_control_id,effect_id Dependence metadata.
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `time`.
+#' @examples
+#' essurvdiff(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+#'   comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+#'   experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+#'   comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+#'   time = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 essurvdiff <- function(estimate = NULL,
                               lower = NULL,
@@ -272,7 +293,8 @@ essurvdiff <- function(estimate = NULL,
 #' @param ratio Fixed-time survival ratio on the natural scale.
 #' @param lower Lower confidence limit for `ratio`.
 #' @param upper Upper confidence limit for `ratio`.
-#' @param se Standard error for `log_ratio`.
+#' @param se Standard error for `log_ratio` (always on the log scale); `ratio` with `se` and no
+#'   confidence limits is read as `log_ratio = log(ratio)`.
 #' @param log_ratio Log fixed-time survival ratio.
 #' @param time Fixed time point used to define the survival contrast.
 #' @param study Optional study labels.
@@ -290,6 +312,12 @@ essurvdiff <- function(estimate = NULL,
 #' @param study_id,comparison_id,shared_control_id,effect_id Dependence metadata.
 #'
 #' @return A data frame with `study`, `yi`, `sei`, `vi`, and `time`.
+#' @examples
+#' essurvratio(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+#'   comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+#'   experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+#'   comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+#'   time = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 essurvratio <- function(ratio = NULL,
                                lower = NULL,
@@ -406,6 +434,16 @@ msurv_finalize_fit <- function(fit,
 #'   warning. This does not make the effects scientifically comparable.
 #' @param allow_dependent Allow repeated studies or shared controls with a
 #'   warning. The resulting independent-effects standard errors are not valid.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival",
+#'   experimental = "active", comparator = "control",
+#'   population = "intention-to-treat", adjusted = FALSE)
+#' fit
+#' summary(fit)
+#' predict(fit, transf = TRUE)
 #' @export
 metahr <- function(hr = NULL,
                         lower = NULL,
@@ -529,6 +567,12 @@ metahr <- function(hr = NULL,
 #'   warning. Independent-effects inference is then not valid.
 #'
 #' @return A fitted `metarmstdiff` object.
+#' @examples
+#' metarmstdiff(experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
+#'   comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
+#'   experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),
+#'   comparator_se = c(0.7, 0.8, 0.8, 0.7, 0.8),
+#'   tau = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 metarmstdiff <- function(estimate = NULL,
                                lower = NULL,
@@ -649,6 +693,12 @@ metarmstdiff <- function(estimate = NULL,
 #'   warning. Independent-effects inference is then not valid.
 #'
 #' @return A fitted `metarmstratio` object.
+#' @examples
+#' metarmstratio(experimental_estimate = c(18.2, 17.1, 19.0, 18.4, 17.8),
+#'   comparator_estimate = c(16.0, 15.8, 16.9, 16.5, 16.2),
+#'   experimental_se = c(0.8, 0.9, 0.7, 0.8, 0.9),
+#'   comparator_se = c(0.7, 0.8, 0.8, 0.7, 0.8),
+#'   tau = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 metarmstratio <- function(ratio = NULL,
                                 lower = NULL,
@@ -707,11 +757,6 @@ metarmstratio <- function(ratio = NULL,
     time_unit = time_unit, study_id = study_id, comparison_id = comparison_id,
     shared_control_id = shared_control_id, effect_id = effect_id
   )
-  warnings <- c(warnings, msurv_check_estimand_contract(
-    dat, c("outcome", "population", "adjusted", "time_unit"),
-    allow_incompatible, allow_dependent
-  ))
-
   warnings <- msurv_check_equal_metadata(
     dat$tau,
     arg = "tau",
@@ -719,6 +764,10 @@ metarmstratio <- function(ratio = NULL,
     allow_incompatible = allow_incompatible,
     missing_policy = "warn"
   )
+  warnings <- c(warnings, msurv_check_estimand_contract(
+    dat, c("outcome", "population", "adjusted", "time_unit"),
+    allow_incompatible, allow_dependent
+  ))
 
   metasurv(
     yi = dat$yi,
@@ -771,6 +820,12 @@ metarmstratio <- function(ratio = NULL,
 #'   warning. Independent-effects inference is then not valid.
 #'
 #' @return A fitted `metasurvdiff` object.
+#' @examples
+#' metasurvdiff(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+#'   comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+#'   experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+#'   comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+#'   time = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 metasurvdiff <- function(estimate = NULL,
                               lower = NULL,
@@ -891,6 +946,12 @@ metasurvdiff <- function(estimate = NULL,
 #'   warning. Independent-effects inference is then not valid.
 #'
 #' @return A fitted `metasurvratio` object.
+#' @examples
+#' metasurvratio(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+#'   comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+#'   experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+#'   comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+#'   time = 24, time_unit = "months", study = paste("Trial", 1:5))
 #' @export
 metasurvratio <- function(ratio = NULL,
                                lower = NULL,

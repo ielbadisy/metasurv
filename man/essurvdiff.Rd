@@ -70,3 +70,10 @@ A data frame with \code{study}, \code{yi}, \code{sei}, \code{vi}, and \code{time
 Converts fixed-time survival differences into standardized meta-analytic
 inputs on the raw difference scale.
 }
+\examples{
+essurvdiff(experimental_estimate = c(0.62, 0.58, 0.66, 0.60, 0.64),
+  comparator_estimate = c(0.52, 0.51, 0.57, 0.55, 0.54),
+  experimental_se = c(0.04, 0.05, 0.03, 0.04, 0.04),
+  comparator_se = c(0.04, 0.05, 0.04, 0.04, 0.05),
+  time = 24, time_unit = "months", study = paste("Trial", 1:5))
+}

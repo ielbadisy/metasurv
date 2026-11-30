@@ -71,7 +71,11 @@ test_that("reconstruction tolerates noisy, unsorted digitised points", {
   pts$surv <- pts$surv + stats::rnorm(nrow(pts), 0, 0.005)
   pts$time <- pts$time + stats::rnorm(nrow(pts), 0, 0.02)
   pts <- pts[sample(nrow(pts)), ]
-  r <- reconstructkm(pts$time, pts$surv, c(0, 6, 12), c(100, 70, 45))
+  # the risk table is deliberately not the one of the simulated arm, so the drops cannot reach it
+  w <- character()
+  r <- withCallingHandlers(reconstructkm(pts$time, pts$surv, c(0, 6, 12), c(100, 70, 45)),
+    warning = function(e) { w <<- c(w, conditionMessage(e)); invokeRestart("muffleWarning") })
+  expect_true(all(c(any(grepl("published 70", w)), any(grepl("published 45", w)))))
   expect_equal(nrow(r), 100)
   expect_true(all(r$time >= 0))
 })

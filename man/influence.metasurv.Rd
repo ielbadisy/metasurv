@@ -2,7 +2,7 @@
 % Please edit documentation in R/metasurv_methods.R
 \name{influence.metasurv}
 \alias{influence.metasurv}
-\title{Leave-One-Out Diagnostics for a metasurv Fit}
+\title{Leave-One-Out Influence on the Pooled Estimate}
 \usage{
 \method{influence}{metasurv}(model, ...)
 }
@@ -16,7 +16,15 @@ A data frame of omitted studies, pooled estimates, changes from the
 full fit, and heterogeneity estimates.
 }
 \description{
-Refits the selected model after omitting each study. Repeated or correlated
+Refits the selected model after omitting each study and reports the pooled estimate, its
+change and \code{tau2}. Case diagnostics such as Cook's distance or DFFITS are not computed. Repeated or correlated
 effects must be handled before fitting; this diagnostic does not repair
 dependence.
+}
+\examples{
+fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+  lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+  upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+  study = paste("Trial", 1:6), outcome = "overall survival")
+influence(fit)
 }

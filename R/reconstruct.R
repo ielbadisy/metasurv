@@ -215,6 +215,10 @@ reconstructkm <- function(time, surv, trisk, nrisk, totevents = NULL,
         }
       }
       if (n_hat[lower[i + 1L]] < nrisk[i + 1L]) {
+        warning(sprintf(paste0("The digitised drops imply %d patients at risk at time %s, ",
+          "fewer than the published %d; the reconstruction continues from %d. Check the ",
+          "digitisation of this interval."), as.integer(n_hat[lower[i + 1L]]), format(trisk[i + 1L]),
+          as.integer(nrisk[i + 1L]), as.integer(n_hat[lower[i + 1L]])), call. = FALSE)
         nrisk[i + 1L] <- n_hat[lower[i + 1L]]
       }
       last_i[i + 1L] <- last
@@ -334,7 +338,8 @@ msurv_clean_km <- function(time, surv, trisk) {
 #' @param data A data frame with one row per patient.
 #' @param measure One of `"hr"`, `"rmstdiff"` or `"survdiff"`.
 #' @param experimental Value of `arm` that identifies the experimental arm.
-#'   Every other value is treated as the comparator.
+#'   The other arm of the study is the comparator. A study with more than two
+#'   arms stops: keep the two arms to compare.
 #' @param tau RMST truncation time. One value, or one per study (matched by
 #'   name when `tau` is named, otherwise in order of first appearance of each
 #'   study in `data`). Required for `"rmstdiff"`; [commontau()] gives a safe
@@ -381,6 +386,8 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
   if (length(miss)) {
     stop("Missing columns: ", paste(miss, collapse = ", "), call. = FALSE)
   }
+  data[[status]] <- msurv_status(data[[time]], data[[status]])
+  is_trt <- msurv_trt(data[[arm]], data[[study]], experimental)
   studies <- unique(as.character(data[[study]]))
   k <- length(studies)
   if (measure == "rmstdiff") {
@@ -404,8 +411,9 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
   }
 
   rows <- lapply(seq_len(k), function(j) {
-    dj <- data[as.character(data[[study]]) == studies[j], , drop = FALSE]
-    trt <- as.character(dj[[arm]]) == as.character(experimental)
+    sj <- as.character(data[[study]]) == studies[j]
+    dj <- data[sj, , drop = FALSE]
+    trt <- is_trt[sj]
     if (!any(trt) || all(trt)) {
       stop("Study ", studies[j], " does not contain both arms.",
         call. = FALSE)
@@ -481,11 +489,37 @@ ipdcontrast <- function(data, measure = c("hr", "rmstdiff", "survdiff"),
 #' @param time,arm,study Column names in `data`.
 #'
 #' @return A single positive number.
+#' @examples
+#' set.seed(1)
+#' d <- data.frame(study = rep(c("A", "B", "C"), each = 200), arm = rep(0:1, 300),
+#'                 time = rexp(600, rep(c(.10, .07), 300)), status = 1)
+#' commontau(d)
 #' @export
 commontau <- function(data, time = "time", arm = "arm", study = "study") {
   ok <- !is.na(data[[time]])
   key <- interaction(data[[study]][ok], data[[arm]][ok], drop = TRUE)
   min(tapply(data[[time]][ok], key, max))
+}
+
+# same status coding as survival::Surv(): 0/1, FALSE/TRUE, or 1/2 (2 = event)
+msurv_status <- function(time, status) {
+  s <- as.numeric(status)
+  if (anyNA(s) || anyNA(time)) stop("`time` and `status` must not be missing.", call. = FALSE)
+  if (all(s %in% 1:2) && any(s == 2)) s <- s - 1
+  if (!all(s %in% 0:1)) stop("`status` must be coded 0/1, FALSE/TRUE or 1/2.", call. = FALSE)
+  s
+}
+
+# experimental-arm indicator; stops rather than merge the arms of a multi-arm study into one comparator
+msurv_trt <- function(arm, study, experimental) {
+  arm <- as.character(arm); study <- as.character(study)
+  if (anyNA(arm) || anyNA(study)) stop("`arm` and `study` must not be missing.", call. = FALSE)
+  n <- tapply(arm, study, function(a) length(unique(a)))
+  if (any(n > 2)) {
+    stop("Each study must have two arms; keep the two arms to compare in: ",
+      paste(names(n)[n > 2], collapse = ", "), call. = FALSE)
+  }
+  arm == as.character(experimental)
 }
 
 msurv_km_table <- function(time, status) {

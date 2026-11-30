@@ -59,12 +59,14 @@ restricted maximum likelihood. Coefficients are weighted least-squares
 estimates with weights \code{1 / (vi + tau2)}. With \code{hakn = TRUE} the covariance
 matrix is multiplied by \verb{s2 = sum(w e^2) / (k - p)} (Knapp and Hartung
 2003), truncated below at 1 when \code{adhochakn = TRUE}, and tests use the t
-and F distributions on \code{k - p} degrees of freedom.
+and F distributions on \code{k - p} degrees of freedom. A fixed-effect meta-regression
+(\code{model = "fixed"}) always uses Wald z and chi-squared tests.
 
 Reported alongside the coefficients: the omnibus test of the moderators
 (\code{QM}), the test for residual heterogeneity (\code{QE}), residual \code{I2}, and the
 pseudo-\code{R2}, the proportional reduction in \code{tau2} relative to the
-intercept-only model fitted with the same estimator.
+intercept-only model fitted with the same estimator (0 when that \code{tau2} is 0, as in
+\code{metafor}). For a fixed-effect model \code{I2} is \code{max(0, (QE - df) / QE)}.
 
 Meta-regression is observational at the study level: an association between
 a moderator and the effect does not show that the moderator modifies the

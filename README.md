@@ -6,7 +6,14 @@ software. It adds a survival-specific data contract, published-HR
 reconstruction, arm-level contrast construction, and safeguards against
 incompatible or dependent effects.
 
-## Stable V1 endpoints
+## Installation
+
+```r
+# install.packages("remotes")
+remotes::install_github("ielbadisy/metasurv")
+```
+
+## What it pools
 
 - Hazard ratios
 - RMST differences and ratios at a common truncation time
@@ -15,6 +22,14 @@ incompatible or dependent effects.
 Median-survival pooling is not supported. Use the dedicated `metamedian`
 package because inference from median confidence intervals depends on how those
 intervals were constructed and on effective sample size.
+
+Use individual data, or data rebuilt from published Kaplan-Meier curves with
+`reconstructkm()`, for:
+
+- `ipdcontrast()`: one contrast per study;
+- `metacurve()`: the pooled RMST or survival difference over a range of horizons;
+- `survcurve()`: a pooled survival curve for each arm (Combescure et al., 2014).
+  It describes absolute survival and does not compare the arms.
 
 ## Safety contract
 
@@ -88,6 +103,23 @@ non-significance is not evidence of no effect. `metasurvsens()` compares
 conventional Wald, Hartung-Knapp, and modified Hartung-Knapp intervals. If their
 conclusions differ, inference should be described as unstable rather than
 selecting the preferred result.
+
+## Plots and diagnostics
+
+```r
+forest(fit)
+funnel(fit)
+baujat(fit)
+radial(fit)
+forest(leaveoneout(fit))
+forest(cumulative(fit))
+forest(subgroup(fit, c("early", "early", "early", "late", "late")))
+eggertest(fit)
+trimfill(fit)
+```
+
+`metareg()` fits meta-regressions and `bubble()` plots them. `msurvstyle()`
+sets the style of the plots.
 
 ## Arm-level RMST input
 

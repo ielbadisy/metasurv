@@ -22,3 +22,9 @@ arm's last observation is an event, since survival is then 0 and RMST could
 be extended. Using one common \code{tau} keeps the pooled RMST difference
 interpretable as a single estimand.
 }
+\examples{
+set.seed(1)
+d <- data.frame(study = rep(c("A", "B", "C"), each = 200), arm = rep(0:1, 300),
+                time = rexp(600, rep(c(.10, .07), 300)), status = 1)
+commontau(d)
+}

@@ -43,6 +43,7 @@ print.metasurv <- function(x, ...) {
     natural$ci[1],
     natural$ci[2]
   ))
+  cat(msurv_format_test(result$test), "\n", sep = "")
 
   if (!is.null(x$random)) {
     cat(sprintf("tau^2 (%s): %.6f\n", x$methodtau, x$random$tau2))
@@ -90,10 +91,11 @@ print.summary.metasurv <- function(x, ...) {
   if (!is.null(x$fixed)) {
     fixed_nat <- msurv_transform_result(x$fixed, x$transform)
     cat(sprintf(
-      "Fixed-effect: %.4f [%.4f, %.4f]\n",
+      "Fixed-effect: %.4f [%.4f, %.4f]; %s\n",
       fixed_nat$estimate,
       fixed_nat$ci[1],
-      fixed_nat$ci[2]
+      fixed_nat$ci[2],
+      msurv_format_test(x$fixed$test)
     ))
   }
 
@@ -107,6 +109,7 @@ print.summary.metasurv <- function(x, ...) {
       x$random$ci_method,
       x$random$tau2
     ))
+    cat("  ", msurv_format_test(x$random$test), "\n", sep = "")
     if (!is.null(x$prediction)) {
       pred <- msurv_transform_value(x$prediction$interval, x$transform)
       cat(sprintf(
@@ -120,10 +123,10 @@ print.summary.metasurv <- function(x, ...) {
 
   if (is.finite(x$heterogeneity$Q)) {
     cat(sprintf(
-      "Heterogeneity: Q = %.4f (df = %d, p = %.4f), I^2 = %.1f%%, H^2 = %.4f\n",
+      "Heterogeneity: Q = %.4f (df = %d, p %s), I^2 = %.1f%%, H^2 = %.4f\n",
       x$heterogeneity$Q,
       x$heterogeneity$Q_df,
-      x$heterogeneity$Q_p,
+      msurv_format_p(x$heterogeneity$Q_p),
       x$heterogeneity$I2,
       x$heterogeneity$H2
     ))
@@ -213,9 +216,10 @@ confint.metasurv <- function(object, parm, level = object$level, model = NULL, t
   out
 }
 
-#' Leave-One-Out Diagnostics for a metasurv Fit
+#' Leave-One-Out Influence on the Pooled Estimate
 #'
-#' Refits the selected model after omitting each study. Repeated or correlated
+#' Refits the selected model after omitting each study and reports the pooled estimate, its
+#' change and `tau2`. Case diagnostics such as Cook's distance or DFFITS are not computed. Repeated or correlated
 #' effects must be handled before fitting; this diagnostic does not repair
 #' dependence.
 #'
@@ -223,6 +227,12 @@ confint.metasurv <- function(object, parm, level = object$level, model = NULL, t
 #' @param ... Unused.
 #' @return A data frame of omitted studies, pooled estimates, changes from the
 #'   full fit, and heterogeneity estimates.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' influence(fit)
 #' @export
 #' @importFrom stats influence
 influence.metasurv <- function(model, ...) {
@@ -268,6 +278,12 @@ influence.metasurv <- function(model, ...) {
 #' @return A data frame with method-specific intervals and a logical
 #'   `significant` column. Attribute `conclusion_agreement` indicates whether
 #'   all three methods agree about exclusion of the null value.
+#' @examples
+#' fit <- metahr(hr = c(0.72, 0.91, 0.64, 1.05, 0.83, 0.77),
+#'   lower = c(0.55, 0.78, 0.44, 0.85, 0.68, 0.60),
+#'   upper = c(0.94, 1.06, 0.93, 1.30, 1.01, 0.99),
+#'   study = paste("Trial", 1:6), outcome = "overall survival")
+#' metasurvsens(fit)
 #' @export
 metasurvsens <- function(object, level = object$level, transf = TRUE) {
   msurv_assert_probability(level, "level")
@@ -340,4 +356,19 @@ fitted.metasurv <- function(object, model = NULL, transf = FALSE, ...) {
   }
 
   stats::setNames(rep(estimate, object$k), object$study)
+}
+
+msurv_format_p <- function(p) if (p < 1e-4) "< 0.0001" else sprintf("= %.4g", p)
+
+msurv_format_test <- function(t) {
+  if (is.null(t) || !is.finite(t$statistic)) return("Test of mu = 0: not available")
+  sprintf("Test of mu = 0: %s, p %s",
+    if (is.finite(t$df)) sprintf("t = %.4f (df = %d)", t$statistic, as.integer(t$df))
+    else sprintf("z = %.4f", t$statistic), msurv_format_p(t$pvalue))
+}
+
+#' @export
+print.prediction.metasurv <- function(x, digits = 4, ...) {
+  cat(sprintf("Prediction interval: [%.*f, %.*f]\nMethod: %s\n", digits, x$interval[1], digits, x$interval[2], x$method))
+  invisible(x)
 }
