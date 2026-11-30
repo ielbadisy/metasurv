@@ -9,6 +9,8 @@
   labels = c("Comparator", "Experimental"),
   trials = TRUE,
   risktable = TRUE,
+  col = NULL,
+  ylim = c(0, 1),
   xlab = NULL,
   ylab = "Survival probability",
   style = NULL,
@@ -23,6 +25,12 @@
 \item{trials}{Draw the estimates of the trials?}
 
 \item{risktable}{Draw the numbers at risk?}
+
+\item{col}{Colours of the comparator and experimental arms; by default grey
+and the \code{diamond} colour of the style.}
+
+\item{ylim}{Range of the survival axis. Say so in the caption if it does not
+start at 0: differences then look larger.}
 
 \item{xlab, ylab}{Axis labels.}
 

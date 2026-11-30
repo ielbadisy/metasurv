@@ -166,6 +166,10 @@ print.survcurve <- function(x, digits = 3, ...) {
 #' @param labels Labels of the comparator and experimental arms.
 #' @param trials Draw the estimates of the trials?
 #' @param risktable Draw the numbers at risk?
+#' @param col Colours of the comparator and experimental arms; by default grey
+#'   and the `diamond` colour of the style.
+#' @param ylim Range of the survival axis. Say so in the caption if it does not
+#'   start at 0: differences then look larger.
 #' @param xlab,ylab Axis labels.
 #' @param style A [msurvstyle()] object or a theme name; defaults to
 #'   `getOption("metasurv.style")`, then to `msurvstyle()`.
@@ -179,30 +183,37 @@ print.survcurve <- function(x, digits = 3, ...) {
 #' plot(sc, trials = FALSE)
 #' @export
 plot.survcurve <- function(x, labels = c("Comparator", "Experimental"), trials = TRUE, risktable = TRUE,
-                           xlab = NULL, ylab = "Survival probability", style = NULL, ...) {
+                           col = NULL, ylim = c(0, 1), xlab = NULL, ylab = "Survival probability",
+                           style = NULL, ...) {
   st <- msurv_style(style); u <- attr(x, "time_unit"); tr <- attr(x, "trials"); d <- as.data.frame(x)
   if (is.null(xlab)) xlab <- if (is.null(u)) "Time" else sprintf("Time (%s)", u)
-  arms <- c("comparator", "experimental"); cols <- c("grey35", st$diamond); lty <- c(2, 1)
+  if (is.null(col)) col <- c("grey35", st$diamond)
+  arms <- c("comparator", "experimental"); lty <- c(2, 1); pch <- c(15, 16); tint <- grDevices::adjustcolor
   at <- unique(d$time); mar <- graphics::par("mar")
   if (risktable) mar[1:2] <- pmax(mar[1:2], c(7.5, 7))
   op <- graphics::par(family = st$family, mar = mar); on.exit(graphics::par(op))
-  graphics::plot(range(at), 0:1, type = "n", xlab = xlab, ylab = ylab, las = 1, xaxt = "n", ...)
-  graphics::axis(1, at)
-  side <- function(s, line, font = 1) graphics::mtext(s, 1, line, at = graphics::par("usr")[1], adj = 1.15,
-    cex = st$cex, font = font)
-  if (risktable) side("At risk", 4.2, 2)
-  for (i in 1:2) {
-    a <- d[d$arm == arms[i], ]; b <- tr[tr$arm == arms[i], ]
-    graphics::polygon(c(a$time, rev(a$time)), c(a$lower, rev(a$upper)),
-      col = grDevices::adjustcolor(cols[i], 0.15), border = NA)
-    if (trials) for (s in split(b, b$study)) {
-      graphics::lines(s$time, s$surv, lty = lty[i], col = grDevices::adjustcolor(cols[i], 0.4))
-    }
-    graphics::lines(a$time, a$surv, type = "o", pch = 16, lty = lty[i], col = cols[i], lwd = 2 * st$lwd)
-    if (risktable) {
-      graphics::mtext(a$nrisk, 1, 4.2 + i, at = a$time, cex = st$cex); side(labels[i], 4.2 + i)
+  graphics::plot(range(at), ylim, type = "n", ylim = ylim, xlab = "", ylab = ylab, las = 1, xaxt = "n",
+    bty = "l", ...)
+  graphics::abline(h = graphics::axTicks(2), col = "grey92")
+  graphics::axis(1, at); graphics::title(xlab = xlab, line = 2.4)
+  p <- split(d, d$arm)[arms]
+  for (i in 1:2) with(p[[i]], graphics::polygon(c(time, rev(time)), c(lower, rev(upper)),
+    col = tint(col[i], 0.15), border = tint(col[i], 0.5)))
+  if (trials) for (i in 1:2) for (s in split(tr, tr$study)) {
+    with(s[s$arm == arms[i], ], graphics::lines(time, surv, col = tint(col[i], 0.35), lwd = 0.7 * st$lwd))
+  }
+  for (i in 1:2) with(p[[i]], graphics::lines(time, surv, type = "o", pch = pch[i], lty = lty[i],
+    col = col[i], lwd = 2.5 * st$lwd))
+  if (risktable) {
+    left <- graphics::par("usr")[1] - graphics::strwidth("MM")
+    side <- function(s, line, ...) graphics::mtext(s, 1, line, at = left, adj = 1, cex = st$cex, ...)
+    side("At risk", 4.2, font = 2)
+    for (i in 1:2) {
+      side(labels[i], 4.2 + i, col = col[i])
+      graphics::mtext(p[[i]]$nrisk, 1, 4.2 + i, at = p[[i]]$time, cex = st$cex)
     }
   }
-  graphics::legend("bottomleft", labels, col = cols, lty = lty, pch = 16, lwd = 2 * st$lwd, bty = "n")
+  graphics::legend("bottomleft", labels, col = col, lty = lty, pch = pch, lwd = 2.5 * st$lwd, bty = "n",
+    seg.len = 3, inset = 0.02)
   invisible(x)
 }

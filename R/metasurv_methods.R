@@ -46,7 +46,7 @@ print.metasurv <- function(x, ...) {
   cat(msurv_format_test(result$test), "\n", sep = "")
 
   if (!is.null(x$random)) {
-    cat(sprintf("tau^2 (%s): %.6f\n", x$methodtau, x$random$tau2))
+    cat(sprintf("tau^2 (%s): %.4f\n", x$methodtau, x$random$tau2))
     if (!is.null(x$random$prediction)) {
       pred <- msurv_transform_value(x$random$prediction$interval, x$transform)
       cat(sprintf(
@@ -102,7 +102,7 @@ print.summary.metasurv <- function(x, ...) {
   if (!is.null(x$random)) {
     random_nat <- msurv_transform_result(x$random, x$transform)
     cat(sprintf(
-      "Random-effects: %.4f [%.4f, %.4f] (%s CI, tau^2 = %.6f)\n",
+      "Random-effects: %.4f [%.4f, %.4f] (%s CI, tau^2 = %.4f)\n",
       random_nat$estimate,
       random_nat$ci[1],
       random_nat$ci[2],
@@ -131,7 +131,7 @@ print.summary.metasurv <- function(x, ...) {
       x$heterogeneity$H2
     ))
     cat(sprintf(
-      "tau^2 interval: [%.6f, %.6f]; I^2 interval: [%.1f%%, %.1f%%]\n",
+      "tau^2 interval: [%.4f, %.4f]; I^2 interval: [%.1f%%, %.1f%%]\n",
       x$heterogeneity$tau2_ci[1], x$heterogeneity$tau2_ci[2],
       x$heterogeneity$I2_ci[1], x$heterogeneity$I2_ci[2]
     ))

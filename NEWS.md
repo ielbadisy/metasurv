@@ -1,3 +1,11 @@
+# metasurv 0.1.2
+
+- `print()` and `summary()` show tau2 and its interval with four decimals, like the other
+  results. The calculations and stored values are unchanged.
+- `plot()` of a `survcurve()` object is easier to read: outlined bands, thin solid trial lines
+  behind the pooled curves, a different symbol for each arm and a light grid. New arguments
+  `col` and `ylim`; the survival axis still runs from 0 to 1 by default.
+
 # metasurv 0.1.1
 
 ## Statistical audit
