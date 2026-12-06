@@ -10,10 +10,14 @@ Description: Tools for mathematically explicit meta-analysis of published
     horizons, populations, or correlated effects. Hazard ratios can be
     reconstructed from reported estimates, confidence intervals, log-rank
     observed-minus-expected statistics, signed test statistics, or approximate
-    p-value and event-count inputs. Restricted mean survival time and fixed-time
+    p-value and event-count inputs (Tierney et al. (2007)
+    <doi:10.1186/1745-6215-8-16>). Random-effects inference defaults to the
+    Hartung-Knapp-Sidik-Jonkman method (IntHout et al. (2014)
+    <doi:10.1186/1471-2288-14-25>). Restricted mean survival time and fixed-time
     survival contrasts support direct and arm-level input. Individual data,
-    including data reconstructed from published Kaplan-Meier curves, can be
-    pooled over a range of horizons or as one survival curve per arm.
+    including data reconstructed from published Kaplan-Meier curves
+    (Guyot et al. (2012) <doi:10.1186/1471-2288-12-9>), can be pooled over a
+    range of horizons or as one survival curve per arm.
 License: GPL-3
 URL: https://github.com/ielbadisy/metasurv
 BugReports: https://github.com/ielbadisy/metasurv/issues
