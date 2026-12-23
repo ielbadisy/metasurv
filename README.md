@@ -1,4 +1,4 @@
-# metasurv
+# metasurv <img src="man/figures/logo.png" align="right" height="139" alt="metasurv hex logo: a bunch of dates" />
 
 `metasurv` provides estimand-aware aggregate-data meta-analysis for published
 time-to-event outcomes. Its purpose is not to replace general meta-analysis
